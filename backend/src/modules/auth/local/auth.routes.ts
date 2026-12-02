@@ -4,6 +4,7 @@ import {
   forgotPassword,
   login,
   logout,
+  refreshToken,
   register,
   resetPassword,
   verifyEmail,
@@ -38,6 +39,7 @@ authRouter.post(
   validateRequestSchema(resetPasswordSchema),
   resetPassword,
 );
+authRouter.post("/refresh-token", refreshToken);
 authRouter.post(
   "/change-password",
   protectedRoutes,

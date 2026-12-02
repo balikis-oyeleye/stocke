@@ -35,3 +35,13 @@ export const clearTokensFromCookies = (res: Response) => {
 
   res.clearCookie(REFRESH_TOKEN, COOKIE_OPTIONS);
 };
+
+export const attachAccessTokenToCookie = (
+  res: Response,
+  accessToken: string,
+) => {
+  res.cookie(ACCESS_TOKEN, accessToken, {
+    ...COOKIE_OPTIONS,
+    maxAge: ACCESS_TOKEN_EXPIRY * 1000,
+  });
+};

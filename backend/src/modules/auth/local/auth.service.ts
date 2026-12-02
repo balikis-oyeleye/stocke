@@ -19,7 +19,13 @@ import {
   ensureUserDoesNotExist,
   ensureUserExistsByEmail,
 } from "../../../helpers/user";
-import { generateAuthToken } from "../../../utils/token";
+import {
+  createToken,
+  generateAuthToken,
+  verifyToken,
+} from "../../../utils/token";
+import env from "../../../configs/env";
+import { ACCESS_TOKEN_EXPIRY } from "../../../constants/auth";
 
 export const registerUserService = async (
   payload: z.infer<typeof registerSchema>,
@@ -199,4 +205,25 @@ const updatePassword = async (user: UserDocument, password: string) => {
   user.password_otp_expiry = undefined;
   user.password_otp_hash = undefined;
   await user.save();
+};
+
+export const refreshTokenService = async (refreshToken: string) => {
+  const decoded = verifyToken(refreshToken, env.JWT_REFRESH_TOKEN_SECRET);
+
+  const user = await User.findById(decoded.userId);
+  if (!user)
+    throw new AppError(
+      "Invalid or expired token.",
+      HTTP_STATUS_CODE.UNAUTHORIZED,
+    );
+
+  const accessToken = createToken(
+    user._id.toString(),
+    user.email,
+    user.role,
+    env.JWT_ACCESS_TOKEN_SECRET,
+    ACCESS_TOKEN_EXPIRY,
+  );
+
+  return accessToken;
 };

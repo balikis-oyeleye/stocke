@@ -14,14 +14,17 @@ import {
   changePasswordService,
   forgotPasswordService,
   loginService,
+  refreshTokenService,
   registerUserService,
   resetPasswordService,
   verifyEmailService,
 } from "./auth.service";
 import {
+  attachAccessTokenToCookie,
   attachTokensToCookies,
   clearTokensFromCookies,
 } from "../../../helpers/cookie";
+import { REFRESH_TOKEN } from "../../../constants/auth";
 
 export const register = async (
   req: ValidatedRequest<typeof registerSchema>,
@@ -119,5 +122,27 @@ export const logout = (_req: Request, res: Response) => {
     true,
     HTTP_STATUS_CODE.OK,
     "Logged out successfully",
+  );
+};
+
+export const refreshToken = async (req: Request, res: Response) => {
+  const refreshToken = req.cookies[REFRESH_TOKEN];
+  if (!refreshToken || typeof refreshToken !== "string")
+    return responseHandler(
+      res,
+      false,
+      HTTP_STATUS_CODE.UNAUTHORIZED,
+      "Invalid token.",
+    );
+
+  const accessToken = await refreshTokenService(refreshToken);
+
+  attachAccessTokenToCookie(res, accessToken);
+
+  return responseHandler(
+    res,
+    true,
+    HTTP_STATUS_CODE.OK,
+    "Access Token updated successfully",
   );
 };

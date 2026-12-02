@@ -2,6 +2,8 @@ import env from "../configs/env";
 import { ACCESS_TOKEN_EXPIRY, REFRESH_TOKEN_EXPIRY } from "../constants/auth";
 import { type ROLE } from "../types/user";
 import jwt, { type JwtPayload, type SignOptions } from "jsonwebtoken";
+import { AppError } from "./error";
+import { HTTP_STATUS_CODE } from "./http-status-code";
 
 export interface TokenPayload extends JwtPayload {
   userId: string;
@@ -32,7 +34,10 @@ export const verifyToken = (token: string, secret: string): TokenPayload => {
     typeof decoded.email !== "string" ||
     !["Seller", "Customer"].includes(decoded.role)
   ) {
-    throw new Error("Invalid token payload");
+    throw new AppError(
+      "Invalid or expired token.",
+      HTTP_STATUS_CODE.UNAUTHORIZED,
+    );
   }
 
   return decoded as TokenPayload;
