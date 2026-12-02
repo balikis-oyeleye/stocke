@@ -3,6 +3,7 @@ import {
   changePassword,
   forgotPassword,
   login,
+  logout,
   register,
   resetPassword,
   verifyEmail,
@@ -43,3 +44,4 @@ authRouter.post(
   validateRequestSchema(changePasswordSchema),
   changePassword,
 );
+authRouter.post("/logout", protectedRoutes, logout);

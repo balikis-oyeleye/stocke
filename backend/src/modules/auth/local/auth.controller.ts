@@ -1,4 +1,4 @@
-import { type Response } from "express";
+import { Request, type Response } from "express";
 import {
   changePasswordSchema,
   forgotPasswordSchema,
@@ -18,7 +18,10 @@ import {
   resetPasswordService,
   verifyEmailService,
 } from "./auth.service";
-import { attachTokensToCookies } from "../../../helpers/cookie";
+import {
+  attachTokensToCookies,
+  clearTokensFromCookies,
+} from "../../../helpers/cookie";
 
 export const register = async (
   req: ValidatedRequest<typeof registerSchema>,
@@ -105,5 +108,16 @@ export const changePassword = async (
     true,
     HTTP_STATUS_CODE.OK,
     "Password changed successfully",
+  );
+};
+
+export const logout = (_req: Request, res: Response) => {
+  clearTokensFromCookies(res);
+
+  return responseHandler(
+    res,
+    true,
+    HTTP_STATUS_CODE.OK,
+    "Logged out successfully",
   );
 };
