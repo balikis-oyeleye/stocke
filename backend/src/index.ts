@@ -6,6 +6,7 @@ import connectDB from "./configs/db";
 import { setupRoutes } from "./modules/startup";
 import { errorHandler } from "./middlewares/error-handler";
 import { notFoundHandler } from "./middlewares/not-found";
+import cookieParser from "cookie-parser";
 
 const app = express();
 
@@ -22,8 +23,11 @@ app.use(helmet());
 app.use(
   cors({
     origin: env.FRONTEND_URL,
+    credentials: true,
   }),
 );
+
+app.use(cookieParser());
 
 app.get("/api/v1/health", (_req, res) => {
   res.send("API working fine");
