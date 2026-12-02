@@ -1,4 +1,4 @@
-import { Response } from "express";
+import { type Response } from "express";
 import {
   changePasswordSchema,
   forgotPasswordSchema,
@@ -18,6 +18,7 @@ import {
   resetPasswordService,
   verifyEmailService,
 } from "./auth.service";
+import { attachTokensToCookies } from "../../../helpers/cookie";
 
 export const register = async (
   req: ValidatedRequest<typeof registerSchema>,
@@ -52,7 +53,9 @@ export const login = async (
   req: ValidatedRequest<typeof loginSchema>,
   res: Response,
 ) => {
-  const data = await loginService(req.body);
+  const { data, accessToken, refreshToken } = await loginService(req.body);
+
+  attachTokensToCookies(res, accessToken, refreshToken);
 
   return responseHandler(
     res,

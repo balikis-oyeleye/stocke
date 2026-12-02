@@ -15,12 +15,12 @@ import type {
 } from "./auth.schema";
 import { AppError } from "../../../utils/error";
 import { HTTP_STATUS_CODE } from "../../../utils/http-status-code";
-import { generateAuthToken } from "../../../utils/token";
 import {
   ensureUserDoesNotExist,
   ensureUserExistsByEmail,
   ensureUserExistsById,
 } from "../../../helpers/user";
+import { generateAuthToken } from "../../../utils/token";
 
 export const registerUserService = async (
   payload: z.infer<typeof registerSchema>,
@@ -109,20 +109,24 @@ export const loginService = async (payload: z.infer<typeof loginSchema>) => {
       HTTP_STATUS_CODE.FORBIDDEN,
     );
   }
-
-  const { accessToken, refreshToken } = generateAuthToken(
-    user._id.toString(),
-    user.email,
-    user.role,
-  );
-
-  return {
+  const data = {
+    _id: user._id.toString(),
     first_name: user.first_name,
     last_name: user.last_name,
     email: user.email,
     role: user.role,
-    refresh_token: refreshToken,
-    access_token: accessToken,
+  };
+
+  const { accessToken, refreshToken } = generateAuthToken(
+    data._id,
+    data.email,
+    data.role,
+  );
+
+  return {
+    data,
+    accessToken,
+    refreshToken,
   };
 };
 

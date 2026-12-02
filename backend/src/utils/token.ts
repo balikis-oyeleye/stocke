@@ -1,6 +1,7 @@
-import jwt, { type JwtPayload, type SignOptions } from "jsonwebtoken";
 import env from "../configs/env";
-import { ROLE } from "../types/user";
+import { ACCESS_TOKEN_EXPIRY, REFRESH_TOKEN_EXPIRY } from "../constants/auth";
+import { type ROLE } from "../types/user";
+import jwt, { type JwtPayload, type SignOptions } from "jsonwebtoken";
 
 export interface TokenPayload extends JwtPayload {
   userId: string;
@@ -13,7 +14,7 @@ export const createToken = (
   email: string,
   role: TokenPayload["role"],
   secret: string,
-  expiration: string,
+  expiration: number,
 ): string => {
   const payload = { userId, email, role };
 
@@ -43,14 +44,15 @@ export const generateAuthToken = (id: string, email: string, role: ROLE) => {
     email,
     role,
     env.JWT_REFRESH_TOKEN_SECRET,
-    "7d",
+    REFRESH_TOKEN_EXPIRY,
   );
+
   const accessToken = createToken(
     id,
     email,
     role,
     env.JWT_ACCESS_TOKEN_SECRET,
-    "1h",
+    ACCESS_TOKEN_EXPIRY,
   );
 
   return { accessToken, refreshToken };
