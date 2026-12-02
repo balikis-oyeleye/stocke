@@ -1,9 +1,9 @@
-import type { TokenPayload } from "../utils/token.js";
+import type { UserDocument } from "../modules/user/user.model.js";
 
 declare global {
   namespace Express {
     interface Request {
-      user?: Pick<TokenPayload, "userId" | "email" | "role">;
+      user: UserDocument;
     }
   }
 }

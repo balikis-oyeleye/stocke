@@ -18,7 +18,6 @@ import { HTTP_STATUS_CODE } from "../../../utils/http-status-code";
 import {
   ensureUserDoesNotExist,
   ensureUserExistsByEmail,
-  ensureUserExistsById,
 } from "../../../helpers/user";
 import { generateAuthToken } from "../../../utils/token";
 
@@ -176,17 +175,8 @@ export const resetPasswordService = async (
 
 export const changePasswordService = async (
   payload: z.infer<typeof changePasswordSchema>,
-  userId?: string,
+  user: UserDocument,
 ) => {
-  if (!userId) {
-    throw new AppError(
-      "Authentication required. Please log in to continue.",
-      HTTP_STATUS_CODE.UNAUTHORIZED,
-    );
-  }
-
-  const user = await ensureUserExistsById(userId);
-
   const isOldPasswordValid = await comparePassword(
     payload.current_password,
     user.password_hash,

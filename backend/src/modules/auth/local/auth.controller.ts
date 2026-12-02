@@ -98,7 +98,7 @@ export const changePassword = async (
   req: ValidatedRequest<typeof changePasswordSchema>,
   res: Response,
 ) => {
-  await changePasswordService(req.body, req.user?.userId);
+  await changePasswordService(req.body, req.user);
 
   return responseHandler(
     res,
