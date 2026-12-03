@@ -30,11 +30,11 @@ app.use(
 
 app.use(cookieParser());
 
-// rate limit
-app.use(limiter);
-
 // slow down request after 5 request
 app.use(speedLimiter);
+
+// rate limit
+app.use(limiter);
 
 app.get("/api/v1/health", (_req, res) => {
   res.send("API working fine");
