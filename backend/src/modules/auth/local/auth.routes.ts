@@ -6,7 +6,7 @@ import {
   logout,
   refreshToken,
   register,
-  resendVerificationToken,
+  resendVerificationCode,
   resetPassword,
   verifyEmail,
 } from "./auth.controller";
@@ -50,6 +50,6 @@ authRouter.post(
 authRouter.post(
   "/resend-verification-code",
   validateRequestSchema(emailSchema),
-  resendVerificationToken,
+  resendVerificationCode,
 );
 authRouter.post("/logout", protectedRoutes, logout);

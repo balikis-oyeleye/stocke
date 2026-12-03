@@ -7,7 +7,7 @@ import { User, type UserDocument } from "../../user/user.model";
 import type { z } from "zod";
 import type {
   changePasswordSchema,
-  forgotPasswordSchema,
+  emailSchema,
   loginSchema,
   registerSchema,
   resetPasswordSchema,
@@ -136,7 +136,7 @@ export const loginService = async (payload: z.infer<typeof loginSchema>) => {
 };
 
 export const forgotPasswordService = async (
-  payload: z.infer<typeof forgotPasswordSchema>,
+  payload: z.infer<typeof emailSchema>,
 ) => {
   const user = await User.findOne({ email: payload.email });
   if (!user) return;
@@ -226,4 +226,24 @@ export const refreshTokenService = async (refreshToken: string) => {
   );
 
   return accessToken;
+};
+
+export const resendVerificationCodeService = async (
+  payload: z.infer<typeof emailSchema>,
+) => {
+  const user = await User.findOne({ email: payload.email });
+  if (!user || user.email_verified) return;
+
+  const { expiryDate, hashOtp, otp } = await generateOtp();
+
+  user.verification_otp_hash = hashOtp;
+  user.verification_otp_expiry = expiryDate;
+
+  await user.save();
+
+  await sendEmail({
+    to: user.email,
+    subject: "Resent Verification Code",
+    html: verificationEmailTemplate(user.first_name, otp),
+  });
 };

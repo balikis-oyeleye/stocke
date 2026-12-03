@@ -16,6 +16,7 @@ import {
   loginService,
   refreshTokenService,
   registerUserService,
+  resendVerificationCodeService,
   resetPasswordService,
   verifyEmailService,
 } from "./auth.service";
@@ -147,4 +148,16 @@ export const refreshToken = async (req: Request, res: Response) => {
   );
 };
 
-export const resendVerificationToken = async () => {};
+export const resendVerificationCode = async (
+  req: ValidatedRequest<typeof emailSchema>,
+  res: Response,
+) => {
+  await resendVerificationCodeService(req.body);
+
+  return responseHandler(
+    res,
+    true,
+    HTTP_STATUS_CODE.OK,
+    "If your account requires verification, a verification code will be sent to your email.",
+  );
+};
