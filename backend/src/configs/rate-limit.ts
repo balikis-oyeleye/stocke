@@ -24,14 +24,11 @@ export const limiter = rateLimit({
   max: 200,
 });
 
-export const authLimiter = (
-  windowInMinutes?: number,
-  maxNumberOfRequest?: number,
-) =>
+export const authLimiter = (windowInMinutes = 15, maxNumberOfRequests = 5) =>
   rateLimit({
     ...rateLimitOptions,
-    windowMs: ONE_MINUTE * (windowInMinutes ?? 15),
-    max: maxNumberOfRequest ?? 5,
+    windowMs: ONE_MINUTE * windowInMinutes,
+    max: maxNumberOfRequests,
   });
 
 export const speedLimiter = slowDown({
