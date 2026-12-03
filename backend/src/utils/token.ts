@@ -26,21 +26,32 @@ export const createToken = (
 };
 
 export const verifyToken = (token: string, secret: string): TokenPayload => {
-  const decoded = jwt.verify(token, secret);
+  try {
+    const decoded = jwt.verify(token, secret);
 
-  if (
-    typeof decoded === "string" ||
-    typeof decoded.userId !== "string" ||
-    typeof decoded.email !== "string" ||
-    !["Seller", "Customer"].includes(decoded.role)
-  ) {
-    throw new AppError(
-      "Invalid or expired token.",
-      HTTP_STATUS_CODE.UNAUTHORIZED,
-    );
+    if (
+      typeof decoded === "string" ||
+      typeof decoded.userId !== "string" ||
+      typeof decoded.email !== "string" ||
+      !["Seller", "Customer"].includes(decoded.role)
+    ) {
+      throw new AppError(
+        "Invalid or expired token.",
+        HTTP_STATUS_CODE.UNAUTHORIZED,
+      );
+    }
+
+    return decoded as TokenPayload;
+  } catch (error) {
+    if (error instanceof jwt.JsonWebTokenError) {
+      throw new AppError(
+        "Invalid or expired token.",
+        HTTP_STATUS_CODE.UNAUTHORIZED,
+      );
+    }
+
+    throw error;
   }
-
-  return decoded as TokenPayload;
 };
 
 export const generateAuthToken = (id: string, email: string, role: ROLE) => {
