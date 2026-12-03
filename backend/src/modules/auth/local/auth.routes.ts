@@ -26,44 +26,52 @@ export const authRouter = express.Router();
 
 authRouter.post(
   "/login",
-  authLimiter,
+  authLimiter(),
   validateRequestSchema(loginSchema),
   login,
 );
+
 authRouter.post(
   "/register",
-  authLimiter,
+  authLimiter(),
   validateRequestSchema(registerSchema),
   register,
 );
+
 authRouter.post(
   "/verify-email",
-  authLimiter,
+  authLimiter(10, 5),
   validateRequestSchema(verifyEmailSchema),
   verifyEmail,
 );
+
 authRouter.post(
   "/forgot-password",
-  authLimiter,
+  authLimiter(),
   validateRequestSchema(emailSchema),
   forgotPassword,
 );
+
 authRouter.post(
   "/reset-password",
-  authLimiter,
+  authLimiter(),
   validateRequestSchema(resetPasswordSchema),
   resetPassword,
 );
-authRouter.post("/refresh-token", authLimiter, refreshToken);
+
+authRouter.post("/refresh-token", authLimiter(5, 30), refreshToken);
+
 authRouter.post(
   "/change-password",
+  authLimiter(),
   protectedRoutes,
   validateRequestSchema(changePasswordSchema),
   changePassword,
 );
+
 authRouter.post(
   "/resend-verification-code",
-  authLimiter,
+  authLimiter(),
   validateRequestSchema(emailSchema),
   resendVerificationCode,
 );
