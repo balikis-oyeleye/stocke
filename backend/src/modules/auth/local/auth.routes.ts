@@ -52,4 +52,4 @@ authRouter.post(
   validateRequestSchema(emailSchema),
   resendVerificationCode,
 );
-authRouter.post("/logout", protectedRoutes, logout);
+authRouter.post("/logout", logout);
