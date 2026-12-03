@@ -6,6 +6,7 @@ import {
   logout,
   refreshToken,
   register,
+  resendVerificationToken,
   resetPassword,
   verifyEmail,
 } from "./auth.controller";
@@ -13,7 +14,7 @@ import { protectedRoutes } from "../../../middlewares/auth";
 import { validateRequestSchema } from "../../../middlewares/validate-request-schema";
 import {
   changePasswordSchema,
-  forgotPasswordSchema,
+  emailSchema,
   loginSchema,
   registerSchema,
   resetPasswordSchema,
@@ -31,7 +32,7 @@ authRouter.post(
 );
 authRouter.post(
   "/forgot-password",
-  validateRequestSchema(forgotPasswordSchema),
+  validateRequestSchema(emailSchema),
   forgotPassword,
 );
 authRouter.post(
@@ -45,5 +46,10 @@ authRouter.post(
   protectedRoutes,
   validateRequestSchema(changePasswordSchema),
   changePassword,
+);
+authRouter.post(
+  "/resend-verification-code",
+  validateRequestSchema(emailSchema),
+  resendVerificationToken,
 );
 authRouter.post("/logout", protectedRoutes, logout);

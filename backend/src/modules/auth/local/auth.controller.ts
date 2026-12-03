@@ -1,7 +1,7 @@
 import { Request, type Response } from "express";
 import {
   changePasswordSchema,
-  forgotPasswordSchema,
+  emailSchema,
   loginSchema,
   registerSchema,
   resetPasswordSchema,
@@ -73,7 +73,7 @@ export const login = async (
 };
 
 export const forgotPassword = async (
-  req: ValidatedRequest<typeof forgotPasswordSchema>,
+  req: ValidatedRequest<typeof emailSchema>,
   res: Response,
 ) => {
   await forgotPasswordService(req.body);
@@ -146,3 +146,5 @@ export const refreshToken = async (req: Request, res: Response) => {
     "Access Token updated successfully",
   );
 };
+
+export const resendVerificationToken = async () => {};
