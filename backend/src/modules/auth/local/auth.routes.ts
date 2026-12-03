@@ -20,27 +20,41 @@ import {
   resetPasswordSchema,
   verifyEmailSchema,
 } from "./auth.schema";
+import { authLimiter } from "../../../configs/rate-limit";
 
 export const authRouter = express.Router();
 
-authRouter.post("/login", validateRequestSchema(loginSchema), login);
-authRouter.post("/register", validateRequestSchema(registerSchema), register);
+authRouter.post(
+  "/login",
+  authLimiter,
+  validateRequestSchema(loginSchema),
+  login,
+);
+authRouter.post(
+  "/register",
+  authLimiter,
+  validateRequestSchema(registerSchema),
+  register,
+);
 authRouter.post(
   "/verify-email",
+  authLimiter,
   validateRequestSchema(verifyEmailSchema),
   verifyEmail,
 );
 authRouter.post(
   "/forgot-password",
+  authLimiter,
   validateRequestSchema(emailSchema),
   forgotPassword,
 );
 authRouter.post(
   "/reset-password",
+  authLimiter,
   validateRequestSchema(resetPasswordSchema),
   resetPassword,
 );
-authRouter.post("/refresh-token", refreshToken);
+authRouter.post("/refresh-token", authLimiter, refreshToken);
 authRouter.post(
   "/change-password",
   protectedRoutes,
@@ -49,6 +63,7 @@ authRouter.post(
 );
 authRouter.post(
   "/resend-verification-code",
+  authLimiter,
   validateRequestSchema(emailSchema),
   resendVerificationCode,
 );

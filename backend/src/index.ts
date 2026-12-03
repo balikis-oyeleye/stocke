@@ -7,6 +7,7 @@ import { setupRoutes } from "./modules/startup";
 import { errorHandler } from "./middlewares/error-handler";
 import { notFoundHandler } from "./middlewares/not-found";
 import cookieParser from "cookie-parser";
+import { limiter, speedLimiter } from "./configs/rate-limit";
 
 const app = express();
 
@@ -28,6 +29,12 @@ app.use(
 );
 
 app.use(cookieParser());
+
+// rate limit
+app.use(limiter);
+
+// slow down request after 5 request
+app.use(speedLimiter);
 
 app.get("/api/v1/health", (_req, res) => {
   res.send("API working fine");
