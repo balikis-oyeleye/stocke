@@ -20,29 +20,20 @@ export const protectedRoutes = async (
       "Authentication required. Please log in to continue.",
     );
 
-  try {
-    const decoded = verifyToken(accessToken, env.JWT_ACCESS_TOKEN_SECRET);
+  const decoded = verifyToken(accessToken, env.JWT_ACCESS_TOKEN_SECRET);
 
-    const user = await User.findById(decoded.userId);
+  const user = await User.findById(decoded.userId);
 
-    if (!user)
-      return responseHandler(
-        res,
-        false,
-        HTTP_STATUS_CODE.UNAUTHORIZED,
-        "Authentication required. Please log in to continue.",
-      );
-
-    // Make authenticated user information available
-    req.user = user;
-
-    next();
-  } catch {
+  if (!user)
     return responseHandler(
       res,
       false,
       HTTP_STATUS_CODE.UNAUTHORIZED,
-      "Invalid or expired authorization token",
+      "Authentication required. Please log in to continue.",
     );
-  }
+
+  // Make authenticated user information available
+  req.user = user;
+
+  next();
 };
