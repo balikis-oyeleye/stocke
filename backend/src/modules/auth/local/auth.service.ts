@@ -24,7 +24,7 @@ import {
 import env from "../../../configs/env";
 import { ACCESS_TOKEN_EXPIRY } from "../../../constants/auth";
 import { dateDiff } from "../../../utils/date";
-import { AuthenticatedUser } from "../../../types/express";
+import type { AuthenticatedUser } from "../../../types/express";
 
 const OTP_RESEND_COOLDOWN = 60 * 1000;
 const OTP_RETRY_WINDOW = 15 * 60 * 1000;
