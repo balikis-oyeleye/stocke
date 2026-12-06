@@ -10,8 +10,9 @@ export const generateOtp = async (timeInMinutes: number = 10) => {
   const otp = generateVerificationOTP();
   const hashOtp = await hashPassword(otp);
   const expiryDate = new Date(Date.now() + timeInMinutes * 60 * 1000);
+  const otp_requested_date = new Date(Date.now() + 60 * 1000);
 
-  return { otp, hashOtp, expiryDate };
+  return { otp, hashOtp, expiryDate, otp_requested_date };
 };
 
 export const validateOtp = async (

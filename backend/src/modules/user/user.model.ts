@@ -43,11 +43,17 @@ const userSchema = new mongoose.Schema(
     verification_otp_expiry: {
       type: Date,
     },
+    verification_otp_last_requested: {
+      type: Date,
+    },
     password_otp_hash: {
       type: String,
       trim: true,
     },
     password_otp_expiry: {
+      type: Date,
+    },
+    password_otp_last_requested: {
       type: Date,
     },
   },

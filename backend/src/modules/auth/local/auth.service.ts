@@ -26,6 +26,9 @@ import {
 } from "../../../utils/token";
 import env from "../../../configs/env";
 import { ACCESS_TOKEN_EXPIRY } from "../../../constants/auth";
+import { dateDiff } from "../../../utils/date";
+
+const OTP_RESEND_COOLDOWN = 60 * 1000;
 
 export const registerUserService = async (
   payload: z.infer<typeof registerSchema>,
@@ -87,6 +90,7 @@ export const verifyEmailService = async (
   user.email_verified = true;
   user.verification_otp_hash = undefined;
   user.verification_otp_expiry = undefined;
+  user.verification_otp_last_requested = undefined;
 
   await user.save();
 };
@@ -141,10 +145,15 @@ export const forgotPasswordService = async (
   const user = await User.findOne({ email: payload.email });
   if (!user) return;
 
-  const { expiryDate, hashOtp, otp } = await generateOtp();
+  const lastRequested = dateDiff(user.password_otp_last_requested);
+
+  if (lastRequested && lastRequested < OTP_RESEND_COOLDOWN) return;
+
+  const { expiryDate, hashOtp, otp, otp_requested_date } = await generateOtp();
 
   user.password_otp_hash = hashOtp;
   user.password_otp_expiry = expiryDate;
+  user.password_otp_last_requested = otp_requested_date;
 
   await user.save();
 
@@ -204,6 +213,8 @@ const updatePassword = async (user: UserDocument, password: string) => {
   user.password_hash = hashedNewPassword;
   user.password_otp_expiry = undefined;
   user.password_otp_hash = undefined;
+  user.password_otp_last_requested = undefined;
+
   await user.save();
 };
 
@@ -234,10 +245,15 @@ export const resendVerificationCodeService = async (
   const user = await User.findOne({ email: payload.email });
   if (!user || user.email_verified) return;
 
-  const { expiryDate, hashOtp, otp } = await generateOtp();
+  const lastRequested = dateDiff(user.password_otp_last_requested);
+
+  if (lastRequested && lastRequested < OTP_RESEND_COOLDOWN) return;
+
+  const { expiryDate, hashOtp, otp, otp_requested_date } = await generateOtp();
 
   user.verification_otp_hash = hashOtp;
   user.verification_otp_expiry = expiryDate;
+  user.verification_otp_last_requested = otp_requested_date;
 
   await user.save();
 
