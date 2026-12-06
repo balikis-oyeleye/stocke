@@ -7,5 +7,5 @@ export const hasExpired = (expiryDate: Date | null | undefined): boolean => {
 export const dateDiff = (date: Date | null | undefined) => {
   if (!date) return undefined;
 
-  return Date.now() - date.getSeconds();
+  return Date.now() - date.getTime();
 };

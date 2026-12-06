@@ -147,7 +147,8 @@ export const forgotPasswordService = async (
 
   const lastRequested = dateDiff(user.password_otp_last_requested);
 
-  if (lastRequested && lastRequested < OTP_RESEND_COOLDOWN) return;
+  if (lastRequested !== undefined && lastRequested < OTP_RESEND_COOLDOWN)
+    return;
 
   const { expiryDate, hashOtp, otp, otp_requested_date } = await generateOtp();
 
@@ -245,9 +246,10 @@ export const resendVerificationCodeService = async (
   const user = await User.findOne({ email: payload.email });
   if (!user || user.email_verified) return;
 
-  const lastRequested = dateDiff(user.password_otp_last_requested);
+  const lastRequested = dateDiff(user.verification_otp_last_requested);
 
-  if (lastRequested && lastRequested < OTP_RESEND_COOLDOWN) return;
+  if (lastRequested !== undefined && lastRequested < OTP_RESEND_COOLDOWN)
+    return;
 
   const { expiryDate, hashOtp, otp, otp_requested_date } = await generateOtp();
 

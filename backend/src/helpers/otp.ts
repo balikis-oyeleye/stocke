@@ -6,11 +6,15 @@ export const generateVerificationOTP = (): string => {
   return crypto.randomInt(100000, 1000000).toString();
 };
 
-export const generateOtp = async (timeInMinutes: number = 10) => {
+export const generateOtp = async (timeInMinutes = 10) => {
   const otp = generateVerificationOTP();
   const hashOtp = await hashPassword(otp);
-  const expiryDate = new Date(Date.now() + timeInMinutes * 60 * 1000);
-  const otp_requested_date = new Date(Date.now() + 60 * 1000);
+
+  const now = Date.now();
+
+  const expiryDate = new Date(now + timeInMinutes * 60 * 1000);
+
+  const otp_requested_date = new Date(now);
 
   return { otp, hashOtp, expiryDate, otp_requested_date };
 };
