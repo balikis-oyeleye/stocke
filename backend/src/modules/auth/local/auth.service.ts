@@ -273,19 +273,6 @@ export const changePasswordService = async (
   await updatePassword(userWithPassword, payload.new_password);
 };
 
-const updatePassword = async (user: UserDocument, password: string) => {
-  const hashedNewPassword = await hashPassword(password);
-
-  user.password_hash = hashedNewPassword;
-  user.password_otp_expiry = undefined;
-  user.password_otp_hash = undefined;
-  user.password_otp_last_requested = undefined;
-  user.password_otp_retry_count = 0;
-  user.password_otp_retry_window_start = undefined;
-
-  await user.save();
-};
-
 export const refreshTokenService = async (refreshToken: string) => {
   const decoded = verifyToken(refreshToken, env.JWT_REFRESH_TOKEN_SECRET);
 
@@ -333,4 +320,17 @@ export const resendVerificationCodeService = async (
     subject: "Resent Verification Code",
     html: verificationEmailTemplate(user.first_name, otp),
   });
+};
+
+const updatePassword = async (user: UserDocument, password: string) => {
+  const hashedNewPassword = await hashPassword(password);
+
+  user.password_hash = hashedNewPassword;
+  user.password_otp_expiry = undefined;
+  user.password_otp_hash = undefined;
+  user.password_otp_last_requested = undefined;
+  user.password_otp_retry_count = 0;
+  user.password_otp_retry_window_start = undefined;
+
+  await user.save();
 };
