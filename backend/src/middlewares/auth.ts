@@ -22,7 +22,7 @@ export const protectedRoutes = async (
 
   const decoded = verifyToken(accessToken, env.JWT_ACCESS_TOKEN_SECRET);
 
-  const user = await User.findById(decoded.userId).select("+password_hash");
+  const user = await User.findById(decoded.userId);
 
   if (!user)
     return responseHandler(

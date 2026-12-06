@@ -66,7 +66,7 @@ export const verifyEmailService = async (
   payload: z.infer<typeof verifyEmailSchema>,
 ) => {
   const select =
-    "+email_verified +verification_otp_hash +verification_otp_expiry +verification_otp_retry_count +verification_otp_retry_window_start";
+    "+email_verified +verification_otp_hash +verification_otp_expiry +verification_otp_retry_count +verification_otp_retry_window_start+verification_otp_last_requested";
 
   const user = await findUserByEmail(payload.email, {
     statusCode: HTTP_STATUS_CODE.BAD_REQUEST,
@@ -247,9 +247,19 @@ export const changePasswordService = async (
   payload: z.infer<typeof changePasswordSchema>,
   user: UserDocument,
 ) => {
+  const select = "+password_hash";
+
+  const userWithPassword = await User.findById(user._id).select(select);
+  if (!userWithPassword) {
+    throw new AppError(
+      "Authentication required. Please log in to continue.",
+      HTTP_STATUS_CODE.UNAUTHORIZED,
+    );
+  }
+
   const isOldPasswordValid = await comparePassword(
     payload.current_password,
-    user.password_hash,
+    userWithPassword.password_hash,
   );
 
   if (!isOldPasswordValid) {
@@ -259,7 +269,7 @@ export const changePasswordService = async (
     );
   }
 
-  await updatePassword(user, payload.new_password);
+  await updatePassword(userWithPassword, payload.new_password);
 };
 
 const updatePassword = async (user: UserDocument, password: string) => {
