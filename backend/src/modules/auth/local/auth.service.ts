@@ -66,7 +66,7 @@ export const verifyEmailService = async (
   payload: z.infer<typeof verifyEmailSchema>,
 ) => {
   const select =
-    "+email_verified +verification_otp_hash +verification_otp_expiry +verification_otp_retry_count +verification_otp_retry_window_start+verification_otp_last_requested";
+    "+email_verified +verification_otp_hash +verification_otp_expiry +verification_otp_retry_count +verification_otp_retry_window_start +verification_otp_last_requested";
 
   const user = await findUserByEmail(payload.email, {
     statusCode: HTTP_STATUS_CODE.BAD_REQUEST,
@@ -200,7 +200,7 @@ export const resetPasswordService = async (
   payload: z.infer<typeof resetPasswordSchema>,
 ) => {
   const select =
-    "+password_otp_hash +password_otp_expiry +password_otp_retry_count +password_otp_retry_window_start";
+    "+password_otp_hash +password_otp_expiry +password_otp_retry_count +password_otp_retry_window_start +password_otp_last_requested";
 
   const user = await findUserByEmail(payload.email, {
     statusCode: HTTP_STATUS_CODE.BAD_REQUEST,
@@ -247,7 +247,8 @@ export const changePasswordService = async (
   payload: z.infer<typeof changePasswordSchema>,
   user: UserDocument,
 ) => {
-  const select = "+password_hash";
+  const select =
+    "+password_hash +password_otp_hash +password_otp_expiry +password_otp_last_requested +password_otp_retry_count +password_otp_retry_window_start";
 
   const userWithPassword = await User.findById(user._id).select(select);
   if (!userWithPassword) {
