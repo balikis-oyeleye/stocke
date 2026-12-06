@@ -29,6 +29,8 @@ import { ACCESS_TOKEN_EXPIRY } from "../../../constants/auth";
 import { dateDiff } from "../../../utils/date";
 
 const OTP_RESEND_COOLDOWN = 60 * 1000;
+const OTP_RETRY_WINDOW = 15 * 60 * 1000;
+const MAX_OTP_RETRIES = 5;
 
 export const registerUserService = async (
   payload: z.infer<typeof registerSchema>,
@@ -77,17 +79,15 @@ export const verifyEmailService = async (
 
   if (
     user.verification_otp_retry_window_start &&
-    (dateDiff(user.verification_otp_retry_window_start) || 0) >= 12
+    (dateDiff(user.verification_otp_retry_window_start) || 0) >= OTP_RETRY_WINDOW
   ) {
-    throw new AppError(
-      "Retry window start",
-      HTTP_STATUS_CODE.TOO_MANY_REQUESTS,
-    );
+    user.verification_otp_retry_count = 0;
+    user.verification_otp_retry_window_start = undefined;
   }
 
-  if (user.verification_otp_retry_count >= 5) {
+  if (user.verification_otp_retry_count >= MAX_OTP_RETRIES) {
     throw new AppError(
-      "Retry count exceeded",
+      "Too many verification attempts. Please try again later.",
       HTTP_STATUS_CODE.TOO_MANY_REQUESTS,
     );
   }
@@ -99,6 +99,10 @@ export const verifyEmailService = async (
   );
 
   if (!isValid) {
+    user.verification_otp_retry_window_start ??= new Date();
+    user.verification_otp_retry_count += 1;
+    await user.save();
+
     throw new AppError(
       "Invalid or expired verification code.",
       HTTP_STATUS_CODE.BAD_REQUEST,
@@ -109,6 +113,7 @@ export const verifyEmailService = async (
   user.verification_otp_hash = undefined;
   user.verification_otp_expiry = undefined;
   user.verification_otp_last_requested = undefined;
+  user.verification_otp_retry_count = 0;
   user.verification_otp_retry_window_start = undefined;
 
   await user.save();
@@ -192,6 +197,21 @@ export const resetPasswordService = async (
     message: "Invalid or expired verification code.",
   });
 
+  if (
+    user.password_otp_retry_window_start &&
+    (dateDiff(user.password_otp_retry_window_start) || 0) >= OTP_RETRY_WINDOW
+  ) {
+    user.password_otp_retry_count = 0;
+    user.password_otp_retry_window_start = undefined;
+  }
+
+  if (user.password_otp_retry_count >= MAX_OTP_RETRIES) {
+    throw new AppError(
+      "Too many verification attempts. Please try again later.",
+      HTTP_STATUS_CODE.TOO_MANY_REQUESTS,
+    );
+  }
+
   const isValid = await validateOtp(
     payload.otp,
     user.password_otp_hash,
@@ -199,6 +219,10 @@ export const resetPasswordService = async (
   );
 
   if (!isValid) {
+    user.password_otp_retry_window_start ??= new Date();
+    user.password_otp_retry_count += 1;
+    await user.save();
+
     throw new AppError(
       "Invalid or expired verification code.",
       HTTP_STATUS_CODE.BAD_REQUEST,
@@ -234,6 +258,8 @@ const updatePassword = async (user: UserDocument, password: string) => {
   user.password_otp_expiry = undefined;
   user.password_otp_hash = undefined;
   user.password_otp_last_requested = undefined;
+  user.password_otp_retry_count = 0;
+  user.password_otp_retry_window_start = undefined;
 
   await user.save();
 };
