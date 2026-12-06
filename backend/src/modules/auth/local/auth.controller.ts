@@ -105,7 +105,16 @@ export const changePassword = async (
   req: ValidatedRequest<typeof changePasswordSchema>,
   res: Response,
 ) => {
-  await changePasswordService(req.body, req.user);
+  if (!req.user) {
+    return responseHandler(
+      res,
+      false,
+      HTTP_STATUS_CODE.UNAUTHORIZED,
+      "Authentication required. Please log in to continue.",
+    );
+  }
+
+  await changePasswordService(req.body, req.user._id);
 
   return responseHandler(
     res,

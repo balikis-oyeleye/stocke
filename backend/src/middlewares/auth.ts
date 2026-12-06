@@ -6,6 +6,14 @@ import { HTTP_STATUS_CODE } from "../utils/http-status-code.js";
 import { verifyToken } from "../utils/token.js";
 import type { Request, Response, NextFunction } from "express";
 
+const authenticationRequired = (res: Response) =>
+  responseHandler(
+    res,
+    false,
+    HTTP_STATUS_CODE.UNAUTHORIZED,
+    "Authentication required. Please log in to continue.",
+  );
+
 export const protectedRoutes = async (
   req: Request,
   res: Response,
@@ -13,12 +21,7 @@ export const protectedRoutes = async (
 ) => {
   const accessToken = req.cookies[ACCESS_TOKEN];
   if (!accessToken || typeof accessToken !== "string")
-    return responseHandler(
-      res,
-      false,
-      HTTP_STATUS_CODE.UNAUTHORIZED,
-      "Authentication required. Please log in to continue.",
-    );
+    return authenticationRequired(res);
 
   const decoded = verifyToken(accessToken, env.JWT_ACCESS_TOKEN_SECRET);
 
@@ -27,12 +30,7 @@ export const protectedRoutes = async (
     .lean();
 
   if (!user)
-    return responseHandler(
-      res,
-      false,
-      HTTP_STATUS_CODE.UNAUTHORIZED,
-      "Authentication required. Please log in to continue.",
-    );
+    return authenticationRequired(res);
 
   // Make authenticated user information available
   req.user = user;
