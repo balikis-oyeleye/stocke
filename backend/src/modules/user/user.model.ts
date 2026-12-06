@@ -46,6 +46,13 @@ const userSchema = new mongoose.Schema(
     verification_otp_last_requested: {
       type: Date,
     },
+    verification_otp_retry_count: {
+      type: Number,
+      default: 0,
+    },
+    verification_otp_retry_window_start: {
+      type: Date,
+    },
     password_otp_hash: {
       type: String,
       trim: true,
@@ -54,6 +61,13 @@ const userSchema = new mongoose.Schema(
       type: Date,
     },
     password_otp_last_requested: {
+      type: Date,
+    },
+    password_otp_retry_count: {
+      type: Number,
+      default: 0,
+    },
+    password_otp_retry_window_start: {
       type: Date,
     },
   },

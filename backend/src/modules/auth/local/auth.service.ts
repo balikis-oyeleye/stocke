@@ -75,6 +75,23 @@ export const verifyEmailService = async (
     throw new AppError("Email already verified", HTTP_STATUS_CODE.BAD_REQUEST);
   }
 
+  if (
+    user.verification_otp_retry_window_start &&
+    (dateDiff(user.verification_otp_retry_window_start) || 0) >= 12
+  ) {
+    throw new AppError(
+      "Retry window start",
+      HTTP_STATUS_CODE.TOO_MANY_REQUESTS,
+    );
+  }
+
+  if (user.verification_otp_retry_count >= 5) {
+    throw new AppError(
+      "Retry count exceeded",
+      HTTP_STATUS_CODE.TOO_MANY_REQUESTS,
+    );
+  }
+
   const isValid = await validateOtp(
     payload.otp,
     user.verification_otp_hash,
@@ -92,6 +109,7 @@ export const verifyEmailService = async (
   user.verification_otp_hash = undefined;
   user.verification_otp_expiry = undefined;
   user.verification_otp_last_requested = undefined;
+  user.verification_otp_retry_window_start = undefined;
 
   await user.save();
 };
