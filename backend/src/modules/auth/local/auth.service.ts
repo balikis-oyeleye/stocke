@@ -35,7 +35,7 @@ export const registerUserService = async (
 ) => {
   await ensureUserDoesNotExist(payload.email);
 
-  const { expiryDate, hashOtp, otp } = await generateOtp();
+  const { expiryDate, hashOtp, otp, otp_requested_date } = await generateOtp();
 
   const data = {
     first_name: payload.first_name,
@@ -49,6 +49,7 @@ export const registerUserService = async (
     password_hash: await hashPassword(payload.password),
     verification_otp_hash: hashOtp,
     verification_otp_expiry: expiryDate,
+    verification_otp_last_requested: otp_requested_date,
   });
 
   await newUser.save();
