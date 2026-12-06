@@ -15,10 +15,7 @@ import type {
 } from "./auth.schema";
 import { AppError } from "../../../utils/error";
 import { HTTP_STATUS_CODE } from "../../../utils/http-status-code";
-import {
-  ensureUserDoesNotExist,
-  ensureUserExistsByEmail,
-} from "../../../helpers/user";
+import { ensureUserDoesNotExist, findUserByEmail } from "../../../helpers/user";
 import {
   createToken,
   generateAuthToken,
@@ -68,9 +65,13 @@ export const registerUserService = async (
 export const verifyEmailService = async (
   payload: z.infer<typeof verifyEmailSchema>,
 ) => {
-  const user = await ensureUserExistsByEmail(payload.email, {
+  const select =
+    "+email_verified +verification_otp_hash +verification_otp_expiry +verification_otp_retry_count +verification_otp_retry_window_start";
+
+  const user = await findUserByEmail(payload.email, {
     statusCode: HTTP_STATUS_CODE.BAD_REQUEST,
     message: "Invalid or expired verification code",
+    select,
   });
 
   if (user.email_verified) {
@@ -79,7 +80,8 @@ export const verifyEmailService = async (
 
   if (
     user.verification_otp_retry_window_start &&
-    (dateDiff(user.verification_otp_retry_window_start) || 0) >= OTP_RETRY_WINDOW
+    (dateDiff(user.verification_otp_retry_window_start) || 0) >=
+      OTP_RETRY_WINDOW
   ) {
     user.verification_otp_retry_count = 0;
     user.verification_otp_retry_window_start = undefined;
@@ -120,9 +122,12 @@ export const verifyEmailService = async (
 };
 
 export const loginService = async (payload: z.infer<typeof loginSchema>) => {
-  const user = await ensureUserExistsByEmail(payload.email, {
+  const select = "+password_hash +email_verified";
+
+  const user = await findUserByEmail(payload.email, {
     statusCode: HTTP_STATUS_CODE.UNAUTHORIZED,
     message: "Invalid email or password",
+    select,
   });
   const isPasswordValid = await comparePassword(
     payload.password,
@@ -166,7 +171,9 @@ export const loginService = async (payload: z.infer<typeof loginSchema>) => {
 export const forgotPasswordService = async (
   payload: z.infer<typeof emailSchema>,
 ) => {
-  const user = await User.findOne({ email: payload.email });
+  const select = "+password_otp_last_requested";
+
+  const user = await User.findOne({ email: payload.email }).select(select);
   if (!user) return;
 
   const lastRequested = dateDiff(user.password_otp_last_requested);
@@ -192,9 +199,13 @@ export const forgotPasswordService = async (
 export const resetPasswordService = async (
   payload: z.infer<typeof resetPasswordSchema>,
 ) => {
-  const user = await ensureUserExistsByEmail(payload.email, {
+  const select =
+    "+password_otp_hash +password_otp_expiry +password_otp_retry_count +password_otp_retry_window_start";
+
+  const user = await findUserByEmail(payload.email, {
     statusCode: HTTP_STATUS_CODE.BAD_REQUEST,
     message: "Invalid or expired verification code.",
+    select,
   });
 
   if (
@@ -288,7 +299,9 @@ export const refreshTokenService = async (refreshToken: string) => {
 export const resendVerificationCodeService = async (
   payload: z.infer<typeof emailSchema>,
 ) => {
-  const user = await User.findOne({ email: payload.email });
+  const select = "+email_verified +verification_otp_last_requested";
+
+  const user = await User.findOne({ email: payload.email }).select(select);
   if (!user || user.email_verified) return;
 
   const lastRequested = dateDiff(user.verification_otp_last_requested);

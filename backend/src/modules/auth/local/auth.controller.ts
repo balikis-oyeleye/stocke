@@ -128,6 +128,7 @@ export const logout = (_req: Request, res: Response) => {
 
 export const refreshToken = async (req: Request, res: Response) => {
   const refreshToken = req.cookies[REFRESH_TOKEN];
+
   if (!refreshToken || typeof refreshToken !== "string")
     return responseHandler(
       res,

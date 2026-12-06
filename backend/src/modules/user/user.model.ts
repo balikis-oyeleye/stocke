@@ -24,10 +24,6 @@ const userSchema = new mongoose.Schema(
       enum: ["Seller", "Customer"],
       default: "Customer",
     },
-    password_hash: {
-      type: String,
-      required: true,
-    },
     image: {
       type: String,
       trim: true,
@@ -35,40 +31,56 @@ const userSchema = new mongoose.Schema(
     email_verified: {
       type: Boolean,
       default: false,
+      select: false,
+    },
+    password_hash: {
+      type: String,
+      required: true,
+      select: false,
     },
     verification_otp_hash: {
       type: String,
       trim: true,
+      select: false,
     },
     verification_otp_expiry: {
       type: Date,
+      select: false,
     },
     verification_otp_last_requested: {
       type: Date,
+      select: false,
     },
     verification_otp_retry_count: {
       type: Number,
       default: 0,
+      select: false,
     },
     verification_otp_retry_window_start: {
       type: Date,
+      select: false,
     },
     password_otp_hash: {
       type: String,
       trim: true,
+      select: false,
     },
     password_otp_expiry: {
       type: Date,
+      select: false,
     },
     password_otp_last_requested: {
       type: Date,
+      select: false,
     },
     password_otp_retry_count: {
       type: Number,
       default: 0,
+      select: false,
     },
     password_otp_retry_window_start: {
       type: Date,
+      select: false,
     },
   },
   {

@@ -5,6 +5,7 @@ import { HTTP_STATUS_CODE } from "../utils/http-status-code";
 interface EnsureUserExistsOptions {
   message?: string;
   statusCode?: number;
+  select?: string;
 }
 
 export const ensureUserDoesNotExist = async (email: string) => {
@@ -17,27 +18,13 @@ export const ensureUserDoesNotExist = async (email: string) => {
   }
 };
 
-export const ensureUserExistsByEmail = async (
+export const findUserByEmail = async (
   email: string,
-  { message, statusCode }: EnsureUserExistsOptions = {},
+  { message, statusCode, select }: EnsureUserExistsOptions = {},
 ) => {
-  const user = await User.findOne({ email });
-
-  if (!user) {
-    throw new AppError(
-      message ?? "User not found.",
-      statusCode ?? HTTP_STATUS_CODE.NOT_FOUND,
-    );
-  }
-
-  return user;
-};
-
-export const ensureUserExistsById = async (
-  id: string,
-  { message, statusCode }: EnsureUserExistsOptions = {},
-) => {
-  const user = await User.findById(id);
+  const query = User.findOne({ email });
+  if (select) query.select(select);
+  const user = await query;
 
   if (!user) {
     throw new AppError(
