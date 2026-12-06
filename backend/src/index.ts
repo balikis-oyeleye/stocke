@@ -8,6 +8,7 @@ import { errorHandler } from "./middlewares/error-handler";
 import { notFoundHandler } from "./middlewares/not-found";
 import cookieParser from "cookie-parser";
 import { limiter, speedLimiter } from "./configs/rate-limit";
+import { responseHandler } from "./helpers/response-handler";
 
 const app = express();
 
@@ -36,9 +37,9 @@ app.use(limiter);
 // slow down request after x request
 app.use(speedLimiter);
 
-app.get("/api/v1/health", (_req, res) => {
-  res.send("API working fine");
-});
+app.get("/api/v1/health", (_req, res) =>
+  responseHandler(res, true, 200, "Server is healthy"),
+);
 
 // Routes Configuration
 setupRoutes(app);
