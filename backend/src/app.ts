@@ -8,11 +8,15 @@ import { errorHandler } from "./middlewares/error-handler";
 import { notFoundHandler } from "./middlewares/not-found";
 import { limiter, speedLimiter } from "./configs/rate-limit";
 import { responseHandler } from "./helpers/response-handler";
+import mongoSanitize from "express-mongo-sanitize";
 
 export const app = express();
 
 // Disable the "x-powered-by" header to enhance security by not revealing the server technology used.
 app.disable("x-powered-by");
+
+// Use mongoSanitize middleware to prevent MongoDB injection attacks
+app.use(mongoSanitize());
 
 // For parsing incoming requests with JSON payloads
 app.use(express.json());
