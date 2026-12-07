@@ -25,13 +25,6 @@ import { authLimiter } from "../../../configs/rate-limit";
 export const authRouter = express.Router();
 
 authRouter.post(
-  "/login",
-  authLimiter(),
-  validateRequestSchema(loginSchema),
-  login,
-);
-
-authRouter.post(
   "/register",
   authLimiter(),
   validateRequestSchema(registerSchema),
@@ -43,6 +36,13 @@ authRouter.post(
   authLimiter(10, 5),
   validateRequestSchema(verifyEmailSchema),
   verifyEmail,
+);
+
+authRouter.post(
+  "/login",
+  authLimiter(),
+  validateRequestSchema(loginSchema),
+  login,
 );
 
 authRouter.post(
