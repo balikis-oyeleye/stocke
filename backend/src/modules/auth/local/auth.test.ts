@@ -5,6 +5,8 @@ import { User, type IUser } from "../../user/user.model";
 import { sendEmail } from "../../../service/email";
 import { ACCESS_TOKEN, REFRESH_TOKEN } from "../../../constants/auth";
 import { comparePassword, hashPassword } from "../../../utils/encryption";
+import { createToken } from "../../../utils/token";
+import env from "../../../configs/env";
 
 const payload = {
   first_name: "Jane",
@@ -25,10 +27,12 @@ const createUser = async (overrides: Partial<IUser> = {}) =>
     ...overrides,
   });
 
-const cookie = (headers: string | string[] | undefined, name: string) =>
+const cookieHeader = (headers: string | string[] | undefined, name: string) =>
   (Array.isArray(headers) ? headers : headers ? [headers] : [])
-    .find((header) => header.startsWith(`${name}=`))
-    ?.split(";")[0];
+    .find((header) => header.startsWith(`${name}=`));
+
+const cookie = (headers: string | string[] | undefined, name: string) =>
+  cookieHeader(headers, name)?.split(";")[0];
 
 describe("POST /register", () => {
   it("registers a user, sends verification mail, and rejects a duplicate", async () => {
@@ -38,12 +42,23 @@ describe("POST /register", () => {
       .expect(HTTP_STATUS_CODE.CREATED);
 
     expect(res.body.data).toMatchObject(payload);
+    expect(res.body.data).not.toHaveProperty("password");
+    expect(res.body.data).not.toHaveProperty("password_hash");
+    expect(res.body.data).not.toHaveProperty("verification_otp_hash");
 
-    const user = await User.findOne({ email: payload.email });
+    const user = await User.findOne({ email: payload.email }).select(
+      "+password_hash +email_verified",
+    );
 
     expect(user).not.toBeNull();
     expect(user).toMatchObject(payload);
+    expect(user?.password_hash).not.toBe(payloadWithPassword.password);
+    expect(await comparePassword(payloadWithPassword.password, user!.password_hash)).toBe(true);
+    expect(user?.email_verified).toBe(false);
     expect(sendEmail).toHaveBeenCalledTimes(1);
+    expect(sendEmail).toHaveBeenCalledWith(
+      expect.objectContaining({ to: payload.email }),
+    );
 
     const res2 = await request(app)
       .post("/api/v1/auth/register")
@@ -130,7 +145,10 @@ describe("POST /verify-email", () => {
   });
 
   it("blocks verification after five failed attempts", async () => {
-    await createUser({ verification_otp_retry_count: 5 });
+    await createUser({
+      verification_otp_retry_count: 5,
+      verification_otp_retry_window_start: new Date(),
+    });
 
     const res = await request(app)
       .post("/api/v1/auth/verify-email")
@@ -140,6 +158,27 @@ describe("POST /verify-email", () => {
     expect(res.body.message).toBe(
       "Too many verification attempts. Please try again later.",
     );
+  });
+
+  it("allows verification after the retry window expires", async () => {
+    await createUser({
+      verification_otp_hash: await hashPassword("123456"),
+      verification_otp_expiry: new Date(Date.now() + 60_000),
+      verification_otp_retry_count: 5,
+      verification_otp_retry_window_start: new Date(Date.now() - 16 * 60_000),
+    });
+
+    await request(app)
+      .post("/api/v1/auth/verify-email")
+      .send({ email: payload.email, otp: "123456" })
+      .expect(HTTP_STATUS_CODE.OK);
+
+    const user = await User.findOne({ email: payload.email }).select(
+      "+email_verified +verification_otp_retry_count +verification_otp_retry_window_start",
+    );
+    expect(user?.email_verified).toBe(true);
+    expect(user?.verification_otp_retry_count).toBe(0);
+    expect(user?.verification_otp_retry_window_start).toBeUndefined();
   });
 
   it("rejects an already verified email", async () => {
@@ -167,6 +206,12 @@ describe("POST /login", () => {
     expect(res.body.data).not.toHaveProperty("password_hash");
     expect(cookie(res.headers["set-cookie"], ACCESS_TOKEN)).toBeTruthy();
     expect(cookie(res.headers["set-cookie"], REFRESH_TOKEN)).toBeTruthy();
+    for (const name of [ACCESS_TOKEN, REFRESH_TOKEN]) {
+      const header = cookieHeader(res.headers["set-cookie"], name);
+      expect(header).toMatch(/; HttpOnly(?:;|$)/i);
+      expect(header).toMatch(/; SameSite=Lax(?:;|$)/i);
+      expect(header).toMatch(/; Path=\/(?:;|$)/i);
+    }
   });
 
   it("rejects an unknown email or wrong password", async () => {
@@ -285,7 +330,10 @@ describe("POST /reset-password", () => {
   });
 
   it("blocks reset after five failed attempts", async () => {
-    await createUser({ password_otp_retry_count: 5 });
+    await createUser({
+      password_otp_retry_count: 5,
+      password_otp_retry_window_start: new Date(),
+    });
 
     const res = await request(app)
       .post("/api/v1/auth/reset-password")
@@ -295,6 +343,27 @@ describe("POST /reset-password", () => {
     expect(res.body.message).toBe(
       "Too many verification attempts. Please try again later.",
     );
+  });
+
+  it("allows reset after the retry window expires", async () => {
+    await createUser({
+      password_otp_hash: await hashPassword("123456"),
+      password_otp_expiry: new Date(Date.now() + 60_000),
+      password_otp_retry_count: 5,
+      password_otp_retry_window_start: new Date(Date.now() - 16 * 60_000),
+    });
+
+    await request(app)
+      .post("/api/v1/auth/reset-password")
+      .send({ email: payload.email, otp: "123456", password: "NewPassword123@" })
+      .expect(HTTP_STATUS_CODE.OK);
+
+    const user = await User.findOne({ email: payload.email }).select(
+      "+password_hash +password_otp_retry_count +password_otp_retry_window_start",
+    );
+    expect(await comparePassword("NewPassword123@", user!.password_hash)).toBe(true);
+    expect(user?.password_otp_retry_count).toBe(0);
+    expect(user?.password_otp_retry_window_start).toBeUndefined();
   });
 
   it("rejects an expired reset code", async () => {
@@ -376,6 +445,15 @@ describe("POST /refresh-token", () => {
     expect(res.body.message).toBe("Access Token updated successfully");
     expect(cookie(res.headers["set-cookie"], ACCESS_TOKEN)).toBeTruthy();
     expect(cookie(res.headers["set-cookie"], REFRESH_TOKEN)).toBeUndefined();
+    const refreshedAccessCookie = cookie(res.headers["set-cookie"], ACCESS_TOKEN);
+    const protectedResponse = await request(app)
+      .post("/api/v1/auth/change-password")
+      .set("Cookie", refreshedAccessCookie!)
+      .send({ current_password: "WrongPassword123", new_password: "NewPassword123@" })
+      .expect(HTTP_STATUS_CODE.BAD_REQUEST);
+    expect(protectedResponse.body.message).toBe(
+      "The current password you entered is incorrect.",
+    );
   });
 
   it("rejects missing and invalid refresh tokens", async () => {
@@ -386,6 +464,24 @@ describe("POST /refresh-token", () => {
       .post("/api/v1/auth/refresh-token")
       .set("Cookie", `${REFRESH_TOKEN}=invalid`)
       .expect(HTTP_STATUS_CODE.UNAUTHORIZED);
+  });
+
+  it("rejects an expired refresh token", async () => {
+    const user = await createUser();
+    const expiredToken = createToken(
+      user.id,
+      user.email,
+      user.role,
+      env.JWT_REFRESH_TOKEN_SECRET,
+      -1,
+    );
+
+    const res = await request(app)
+      .post("/api/v1/auth/refresh-token")
+      .set("Cookie", `${REFRESH_TOKEN}=${expiredToken}`)
+      .expect(HTTP_STATUS_CODE.UNAUTHORIZED);
+
+    expect(res.body.message).toBe("Invalid or expired token.");
   });
 
   it("rejects a refresh token after its user is deleted", async () => {
@@ -433,8 +529,13 @@ describe("POST /resend-verification-code", () => {
     }
     await User.updateOne(
       { email: payload.email },
-      { email_verified: true, verification_otp_last_requested: undefined },
+      { $set: { email_verified: true }, $unset: { verification_otp_last_requested: 1 } },
     );
+    const verifiedUser = await User.findOne({ email: payload.email }).select(
+      "+email_verified +verification_otp_last_requested",
+    );
+    expect(verifiedUser?.email_verified).toBe(true);
+    expect(verifiedUser?.verification_otp_last_requested).toBeUndefined();
     await request(app)
       .post("/api/v1/auth/resend-verification-code")
       .send({ email: payload.email })
@@ -452,5 +553,11 @@ describe("POST /logout", () => {
     expect(res.body.message).toBe("Logged out successfully");
     expect(cookie(res.headers["set-cookie"], ACCESS_TOKEN)).toBe(`${ACCESS_TOKEN}=`);
     expect(cookie(res.headers["set-cookie"], REFRESH_TOKEN)).toBe(`${REFRESH_TOKEN}=`);
+    for (const name of [ACCESS_TOKEN, REFRESH_TOKEN]) {
+      const header = cookieHeader(res.headers["set-cookie"], name);
+      const expiry = header?.match(/; Expires=([^;]+)/i)?.[1];
+      expect(expiry).toBeDefined();
+      expect(new Date(expiry!).getTime()).toBeLessThan(Date.now());
+    }
   });
 });
