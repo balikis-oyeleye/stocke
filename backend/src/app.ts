@@ -8,7 +8,7 @@ import { errorHandler } from "./middlewares/error-handler";
 import { notFoundHandler } from "./middlewares/not-found";
 import { limiter, speedLimiter } from "./configs/rate-limit";
 import { responseHandler } from "./helpers/response-handler";
-import mongoSanitize from "express-mongo-sanitize";
+import mongoose from "mongoose";
 
 export const app = express();
 
@@ -16,7 +16,7 @@ export const app = express();
 app.disable("x-powered-by");
 
 // Use mongoSanitize middleware to prevent MongoDB injection attacks
-app.use(mongoSanitize());
+mongoose.set("sanitizeFilter", true);
 
 // For parsing incoming requests with JSON payloads
 app.use(express.json());
