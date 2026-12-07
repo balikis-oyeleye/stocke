@@ -10,7 +10,7 @@ import cookieParser from "cookie-parser";
 import { limiter, speedLimiter } from "./configs/rate-limit";
 import { responseHandler } from "./helpers/response-handler";
 
-const app = express();
+export const app = express();
 
 // Disable the "x-powered-by" header to enhance security by not revealing the server technology used.
 app.disable("x-powered-by");
