@@ -1,9 +1,11 @@
+import escapeHtml from "escape-html";
+
 export const verificationEmailTemplate = (firstName: string, otp: string) => {
   return `
     <div style="font-family: Arial, sans-serif; max-width: 500px; margin: auto; padding: 24px;">
       <h2>Verify your email address</h2>
 
-      <p>Hi ${firstName},</p>
+      <p>Hi ${escapeHtml(firstName)},</p>
 
       <p>
         Welcome to Stocke! Use the verification code below

@@ -1,3 +1,5 @@
+import escapeHtml from "escape-html";
+
 export const forgotPasswordEmailTemplate = (
   firstName: string,
   otp: string,
@@ -6,7 +8,7 @@ export const forgotPasswordEmailTemplate = (
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 24px; color: #333333;">
       <h2 style="color: #111827;">Reset your password</h2>
 
-      <p>Hi ${firstName},</p>
+      <p>Hi ${escapeHtml(firstName)},</p>
 
       <p>
         We received a request to reset the password for your
