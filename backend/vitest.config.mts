@@ -1,3 +1,4 @@
+import { loadEnv } from "vite";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
@@ -6,5 +7,6 @@ export default defineConfig({
     environment: "node",
     setupFiles: "src/configs/tests-setup.ts",
     isolate: true,
+    env: loadEnv("test", process.cwd(), ""),
   },
 });
