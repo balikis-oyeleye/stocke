@@ -2,9 +2,10 @@ import mongoose from "mongoose";
 import { MongoMemoryServer } from "mongodb-memory-server";
 import type { RequestHandler } from "express";
 
-// Mock the email service
 vi.mock("../service/email.ts", () => ({
-  sendEmail: vi.fn().mockResolvedValue(undefined),
+  sendEmail: vi.fn().mockResolvedValue({
+    id: "test-email-id",
+  }),
 }));
 
 vi.mock("./rate-limit", () => {
