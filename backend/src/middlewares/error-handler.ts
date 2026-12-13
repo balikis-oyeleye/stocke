@@ -1,8 +1,12 @@
-import { NextFunction, Request, Response } from "express";
-import { HTTP_STATUS_CODE } from "../utils/http-status-code";
+import type { NextFunction, Request, Response } from "express";
 import mongoose from "mongoose";
+import { HTTP_STATUS_CODE } from "../utils/http-status-code";
 import { responseHandler } from "../helpers/response-handler";
-import { AppError } from "../utils/error";
+import { AppError, EmailDeliveryError } from "../utils/error";
+import {
+  BODY_PARSER_ERRORS,
+  type BodyParserErrorType,
+} from "../constants/body-parser-errors";
 
 export const errorHandler = (
   err: Error,
@@ -10,7 +14,30 @@ export const errorHandler = (
   res: Response,
   _next: NextFunction,
 ) => {
-  console.error(err);
+  if (res.headersSent) {
+    return _next(err);
+  }
+
+  // Handle body-parser errors
+  if (
+    "type" in err &&
+    typeof err.type === "string" &&
+    Object.hasOwn(BODY_PARSER_ERRORS, err.type)
+  ) {
+    const { statusCode, message } =
+      BODY_PARSER_ERRORS[err.type as BodyParserErrorType];
+
+    if (statusCode >= 500) {
+      console.error({
+        type: err.type,
+        statusCode,
+      });
+    }
+
+    return responseHandler(res, false, statusCode, message);
+  }
+
+  // Handle duplicate database records
   if (err instanceof mongoose.mongo.MongoServerError && err.code === 11000) {
     return responseHandler(
       res,
@@ -20,9 +47,26 @@ export const errorHandler = (
     );
   }
 
+  if (err instanceof EmailDeliveryError) {
+    return responseHandler(
+      res,
+      false,
+      HTTP_STATUS_CODE.SERVICE_UNAVAILABLE,
+      "Unable to send email at the moment. Please try again later.",
+    );
+  }
+
+  // Handle application errors
   if (err instanceof AppError) {
     return responseHandler(res, false, err.statusCode, err.message);
   }
+
+  // Log unexpected errors without exposing request data
+  console.error({
+    name: err.name,
+    message: err.message,
+    stack: err.stack,
+  });
 
   return responseHandler(
     res,
