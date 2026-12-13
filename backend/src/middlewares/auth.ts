@@ -25,12 +25,12 @@ export const protectedRoutes = async (
 
   const decoded = verifyToken(accessToken, env.JWT_ACCESS_TOKEN_SECRET);
 
+  // returns plain js object. That's why we need to use lean() method to get plain js object instead of mongoose document
   const user = await User.findById(decoded.userId)
     .select("_id first_name last_name email role")
     .lean();
 
-  if (!user)
-    return authenticationRequired(res);
+  if (!user) return authenticationRequired(res);
 
   // Make authenticated user information available
   req.user = user;
