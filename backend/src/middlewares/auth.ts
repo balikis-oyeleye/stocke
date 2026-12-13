@@ -19,7 +19,7 @@ export const protectedRoutes = async (
   res: Response,
   next: NextFunction,
 ) => {
-  const accessToken = req.cookies[ACCESS_TOKEN];
+  const { [ACCESS_TOKEN]: accessToken } = req.cookies;
   if (!accessToken || typeof accessToken !== "string")
     return authenticationRequired(res);
 
