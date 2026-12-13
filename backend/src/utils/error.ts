@@ -8,3 +8,10 @@ export class AppError extends Error {
     this.name = "AppError";
   }
 }
+
+export class EmailDeliveryError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "EmailDeliveryError";
+  }
+}
