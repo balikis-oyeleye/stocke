@@ -10,6 +10,7 @@ const env = {
   JWT_REFRESH_TOKEN_SECRET: process.env.JWT_REFRESH_TOKEN_SECRET || "",
   JWT_ACCESS_TOKEN_SECRET: process.env.JWT_ACCESS_TOKEN_SECRET || "",
   NODE_ENV: process.env.NODE_ENV,
+  EMAIL_MODE: process.env.EMAIL_MODE || "production",
 };
 
 export default env;
