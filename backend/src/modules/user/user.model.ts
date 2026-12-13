@@ -36,8 +36,6 @@ const userSchema = new mongoose.Schema(
     password_hash: {
       type: String,
       select: false,
-      unique: true,
-      sparse: true,
     },
     verification_otp_hash: {
       type: String,
