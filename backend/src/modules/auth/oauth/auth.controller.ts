@@ -5,7 +5,6 @@ import { attachTokensToCookies } from "../../../helpers/cookie";
 import { responseHandler } from "../../../helpers/response-handler";
 import { generateAuthToken } from "../../../utils/token";
 import { HTTP_STATUS_CODE } from "../../../utils/http-status-code";
-import type { UserDocument } from "../../user/user.model";
 
 export const googleAuthConfigured = (
   _req: Request,
@@ -36,7 +35,7 @@ export const googleAuthCallback = (
   passport.authenticate(
     "google",
     { session: false },
-    (error: unknown, user?: UserDocument | false) => {
+    (error: unknown, user?: Express.User | false) => {
       if (error) return next(error);
       if (!user) {
         return responseHandler(

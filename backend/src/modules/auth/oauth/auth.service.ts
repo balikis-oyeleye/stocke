@@ -18,20 +18,12 @@ export const googleAuthService = async (profile: Profile) => {
   const googleUser = await User.findOne({ google_id: profile.id });
   if (googleUser) return googleUser;
 
-  const existingUser = await User.findOne({ email }).select(
-    "+google_id +email_verified",
-  );
+  const existingUser = await User.findOne({ email });
   if (existingUser) {
-    if (existingUser.google_id || !existingUser.email_verified) {
-      throw new AppError(
-        "This email is already associated with another account.",
-        HTTP_STATUS_CODE.CONFLICT,
-      );
-    }
-
-    existingUser.google_id = profile.id;
-    await existingUser.save();
-    return existingUser;
+    throw new AppError(
+      "This email is already associated with another account.",
+      HTTP_STATUS_CODE.CONFLICT,
+    );
   }
 
   return User.create({

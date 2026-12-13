@@ -7,9 +7,7 @@ export type AuthenticatedUser = Pick<
 
 declare global {
   namespace Express {
-    interface Request {
-      user?: AuthenticatedUser;
-    }
+    interface User extends AuthenticatedUser {}
   }
 }
 
