@@ -82,6 +82,11 @@ const userSchema = new mongoose.Schema(
       type: Date,
       select: false,
     },
+    google_id: {
+      type: String,
+      trim: true,
+      select: false,
+    },
   },
   {
     timestamps: true,
