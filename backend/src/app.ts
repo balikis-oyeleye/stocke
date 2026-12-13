@@ -9,6 +9,8 @@ import { notFoundHandler } from "./middlewares/not-found";
 import { limiter, speedLimiter } from "./configs/rate-limit";
 import { responseHandler } from "./helpers/response-handler";
 import mongoose from "mongoose";
+import "./configs/google-auth";
+import passport from "passport";
 
 export const app = express();
 
@@ -23,6 +25,9 @@ app.use(express.json());
 
 // Use Helmet middleware to set various HTTP headers for security e.g Content-Security-Policy and Strict-Transport-Security
 app.use(helmet());
+
+// Passport middleware for authentication, including Google OAuth strategy
+app.use(passport.initialize());
 
 // Use CORS middleware to enable Cross-Origin Resource Sharing, allowing the server to handle requests from different origins.
 app.use(
