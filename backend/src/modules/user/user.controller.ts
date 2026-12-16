@@ -1,0 +1,15 @@
+import { Request, Response } from "express";
+import { responseHandler } from "../../helpers/response-handler";
+import { HTTP_STATUS_CODE } from "../../utils/http-status-code";
+
+export const getUserDetails = (req: Request, res: Response) => {
+  const user = req.user;
+
+  return responseHandler(
+    res,
+    true,
+    HTTP_STATUS_CODE.OK,
+    "User retrieved successfully",
+    { data: user },
+  );
+};
