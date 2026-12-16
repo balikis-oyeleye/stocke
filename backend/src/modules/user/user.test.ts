@@ -42,6 +42,9 @@ describe("GET /me", () => {
       .set("Cookie", accessToken!)
       .expect(HTTP_STATUS_CODE.OK);
 
-    expect(res.body.data).toMatchObject({ ...user, _id: createdUser.id });
+    expect(res.body.data).toStrictEqual({
+      ...user,
+      _id: createdUser.id,
+    });
   });
 });

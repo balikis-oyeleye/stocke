@@ -5,6 +5,8 @@ import { HTTP_STATUS_CODE } from "../../utils/http-status-code";
 export const getUserDetails = (req: Request, res: Response) => {
   const user = req.user;
 
+  res.set("Cache-Control", "no-store");
+
   return responseHandler(
     res,
     true,
