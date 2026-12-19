@@ -28,6 +28,10 @@ const userSchema = new mongoose.Schema(
       type: String,
       trim: true,
     },
+    image_public_id: {
+      type: String,
+      select: false,
+    },
     email_verified: {
       type: Boolean,
       default: false,

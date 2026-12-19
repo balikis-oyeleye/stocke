@@ -27,7 +27,6 @@
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.12.1",
     "multer": "^2.5.0",
-    "multer-storage-cloudinary": "^4.0.0",
     "passport": "^0.7.0",
     "passport-google-oauth20": "^2.0.0",
     "passport-oauth": "^1.0.0",

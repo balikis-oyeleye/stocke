@@ -1,19 +1,9 @@
 import multer from "multer";
-import { CloudinaryStorage } from "multer-storage-cloudinary";
-import { cloudinary } from "../configs/cloudinary";
 import { AppError } from "../utils/error";
 import { HTTP_STATUS_CODE } from "../utils/http-status-code";
 
-const storage = new CloudinaryStorage({
-  cloudinary,
-  params: () => ({
-    folder: "uploads",
-    allowed_formats: ["jpg", "jpeg", "png"],
-  }),
-});
-
 const upload = multer({
-  storage,
+  storage: multer.memoryStorage(),
   limits: {
     fileSize: 5 * 1024 * 1024,
   },

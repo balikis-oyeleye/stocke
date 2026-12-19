@@ -23,7 +23,7 @@ export const updateUserDetails = async (
   req: ValidatedRequest<typeof updateUserSchema>,
   res: Response,
 ) => {
-  const update = await updateUserService(req.body, req?.user?._id, req.file?.path);
+  const update = await updateUserService(req.body, req?.user?._id, req.file);
 
   return responseHandler(
     res,

@@ -11,7 +11,7 @@ userRouter.get("/me", protectedRoutes, getUserDetails);
 userRouter.patch(
   "/me",
   protectedRoutes,
-  validateRequestSchema(updateUserSchema),
   upload.single("image"),
+  validateRequestSchema(updateUserSchema),
   updateUserDetails,
 );
