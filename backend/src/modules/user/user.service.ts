@@ -11,9 +11,20 @@ export const updateUserService = async (
 ) => {
   if (!userId) throw new AppError("User not found", HTTP_STATUS_CODE.NOT_FOUND);
 
+  const allowedUpdates = {
+    ...(payload.first_name && { first_name: payload.first_name }),
+    ...(payload.last_name && { last_name: payload.last_name }),
+  };
+
+  if (Object.keys(allowedUpdates).length === 0)
+    throw new AppError(
+      "No valid fields provided for updated",
+      HTTP_STATUS_CODE.BAD_REQUEST,
+    );
+
   const updatedUser = await User.findByIdAndUpdate(
     userId,
-    { $set: payload },
+    { $set: allowedUpdates },
     {
       new: true,
       runValidators: true,
@@ -21,7 +32,7 @@ export const updateUserService = async (
   );
 
   if (!updatedUser)
-    throw new AppError("User not found", HTTP_STATUS_CODE.NOT_FOUND);
+    throw new AppError("User not found", HTTP_STATUS_CODE.UNAUTHORIZED);
 
   return updatedUser;
 };
