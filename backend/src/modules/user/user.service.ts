@@ -1,3 +1,4 @@
+import { cleanUserData } from "../../helpers/user";
 import { AuthenticatedUser } from "../../types/express";
 import { AppError } from "../../utils/error";
 import { HTTP_STATUS_CODE } from "../../utils/http-status-code";
@@ -34,5 +35,5 @@ export const updateUserService = async (
   if (!updatedUser)
     throw new AppError("User not found", HTTP_STATUS_CODE.UNAUTHORIZED);
 
-  return updatedUser;
+  return cleanUserData(updatedUser);
 };

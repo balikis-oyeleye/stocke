@@ -1,4 +1,4 @@
-import { User } from "../modules/user/user.model";
+import { User, UserDocument } from "../modules/user/user.model";
 import { AppError } from "../utils/error";
 import { HTTP_STATUS_CODE } from "../utils/http-status-code";
 
@@ -34,4 +34,17 @@ export const findUserByEmail = async (
   }
 
   return user;
+};
+
+export const cleanUserData = (user: UserDocument) => {
+  const data = {
+    first_name: user.first_name,
+    last_name: user.last_name,
+    role: user.role,
+    email: user.email,
+    image: user.image,
+    _id: user._id,
+  };
+
+  return data;
 };

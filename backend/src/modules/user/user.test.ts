@@ -89,14 +89,36 @@ describe("PATCH /me", () => {
       .expect(HTTP_STATUS_CODE.OK);
 
     expect(res.body.message).toBe("User updated successfully");
-    expect(res.body.data).toMatchObject({
-      _id: createdUser.id,
+    expect(res.body.data).toStrictEqual({
+      ...user,
       first_name: "Janet",
       last_name: "Smith",
+      _id: createdUser.id,
     });
     expect(await User.findById(createdUser.id)).toMatchObject({
       first_name: "Janet",
       last_name: "Smith",
+    });
+  });
+
+  it("returns the same public fields when the user has an image", async () => {
+    const image = "https://example.com/profile.jpg";
+    const { createdUser, accessToken } = await createAuthenticatedUser({
+      ...user,
+      image,
+    });
+
+    const res = await request(app)
+      .patch("/api/v1/users/me")
+      .set("Cookie", accessToken)
+      .send({ last_name: "Smith" })
+      .expect(HTTP_STATUS_CODE.OK);
+
+    expect(res.body.data).toStrictEqual({
+      ...user,
+      last_name: "Smith",
+      image,
+      _id: createdUser.id,
     });
   });
 
