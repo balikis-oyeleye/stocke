@@ -165,7 +165,7 @@ describe("PATCH /me", () => {
         .send(update)
         .expect(HTTP_STATUS_CODE.BAD_REQUEST);
 
-      expect(res.body.message).toBe("No valid fields provided for updated");
+      expect(res.body.message).toBe("No valid fields provided for update");
       expect(await User.findById(createdUser.id)).toMatchObject(user);
     },
   );
