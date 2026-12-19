@@ -7,6 +7,7 @@ import { ACCESS_TOKEN, REFRESH_TOKEN } from "../../../constants/auth";
 import { comparePassword, hashPassword } from "../../../utils/encryption";
 import { createToken } from "../../../utils/token";
 import env from "../../../configs/env";
+import { cookie, cookieHeader } from "../../../helpers/test";
 
 const payload = {
   first_name: "Jane",
@@ -26,13 +27,6 @@ const createUser = async (overrides: Partial<IUser> = {}) =>
     password_hash: await hashPassword(payloadWithPassword.password),
     ...overrides,
   });
-
-const cookieHeader = (headers: string | string[] | undefined, name: string) =>
-  (Array.isArray(headers) ? headers : headers ? [headers] : [])
-    .find((header) => header.startsWith(`${name}=`));
-
-const cookie = (headers: string | string[] | undefined, name: string) =>
-  cookieHeader(headers, name)?.split(";")[0];
 
 describe("POST /register", () => {
   it("registers a user, sends verification mail, and rejects a duplicate", async () => {

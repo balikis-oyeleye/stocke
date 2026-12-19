@@ -8,6 +8,7 @@ import { User } from "../../user/user.model";
 import { googleAuthService } from "./auth.service";
 import { verifyToken } from "../../../utils/token";
 import { HTTP_STATUS_CODE } from "../../../utils/http-status-code";
+import { cookieHeader } from "../../../helpers/test";
 
 vi.mock("../../../configs/env", async (importOriginal) => {
   const original = await importOriginal<typeof import("../../../configs/env")>();
@@ -31,10 +32,6 @@ const googleProfile = {
   photos: [{ value: "https://example.com/jane.png" }],
   _json: { email_verified: true },
 } as Profile;
-
-const cookie = (headers: string | string[] | undefined, name: string) =>
-  (Array.isArray(headers) ? headers : headers ? [headers] : [])
-    .find((header) => header.startsWith(`${name}=`));
 
 type GoogleStrategyForTest = {
   _oauth2: {
@@ -65,7 +62,7 @@ describe("Google OAuth", () => {
       .get("/api/v1/auth/google")
       .expect(HTTP_STATUS_CODE.FOUND);
     const redirect = new URL(res.headers.location);
-    const stateCookie = cookie(res.headers["set-cookie"], "stock-google-oauth-state");
+    const stateCookie = cookieHeader(res.headers["set-cookie"], "stock-google-oauth-state");
 
     expect(redirect.hostname).toBe("accounts.google.com");
     expect(redirect.searchParams.get("scope")?.split(" ")).toEqual([
@@ -80,7 +77,7 @@ describe("Google OAuth", () => {
 
   it("rejects malformed state and clears the state cookie", async () => {
     const start = await request(app).get("/api/v1/auth/google");
-    const stateCookie = cookie(start.headers["set-cookie"], "stock-google-oauth-state")
+    const stateCookie = cookieHeader(start.headers["set-cookie"], "stock-google-oauth-state")
       ?.split(";")[0];
 
     const res = await request(app)
@@ -90,7 +87,7 @@ describe("Google OAuth", () => {
       .expect(HTTP_STATUS_CODE.UNAUTHORIZED);
 
     expect(res.body.message).toBe("Google authentication failed.");
-    const cleared = cookie(res.headers["set-cookie"], "stock-google-oauth-state");
+    const cleared = cookieHeader(res.headers["set-cookie"], "stock-google-oauth-state");
     expect(cleared).not.toMatch(/; Max-Age=/i);
     expect(cleared).toMatch(/; Path=\/api\/v1\/auth\/google(?:;|$)/i);
   });
@@ -110,7 +107,7 @@ describe("Google OAuth", () => {
 
     const start = await request(app).get("/api/v1/auth/google");
     const state = new URL(start.headers.location).searchParams.get("state");
-    const stateCookie = cookie(start.headers["set-cookie"], "stock-google-oauth-state")
+    const stateCookie = cookieHeader(start.headers["set-cookie"], "stock-google-oauth-state")
       ?.split(";")[0];
 
     const res = await request(app)
@@ -130,13 +127,13 @@ describe("Google OAuth", () => {
       email_verified: true,
     });
     expect(res.headers.location).toBe(env.FRONTEND_URL);
-    const accessToken = cookie(res.headers["set-cookie"], ACCESS_TOKEN)
+    const accessToken = cookieHeader(res.headers["set-cookie"], ACCESS_TOKEN)
       ?.split(";")[0]
       .split("=")[1];
     expect(verifyToken(accessToken!, env.JWT_ACCESS_TOKEN_SECRET).userId).toBe(
       user?.id,
     );
-    expect(cookie(res.headers["set-cookie"], REFRESH_TOKEN)).toBeTruthy();
+    expect(cookieHeader(res.headers["set-cookie"], REFRESH_TOKEN)).toBeTruthy();
   });
 
   it("rejects an email owned by a local account without linking it", async () => {
