@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import mongoose from "mongoose";
+import multer from "multer";
 import { HTTP_STATUS_CODE } from "../utils/http-status-code";
 import { responseHandler } from "../helpers/response-handler";
 import { AppError, EmailDeliveryError } from "../utils/error";
@@ -16,6 +17,15 @@ export const errorHandler = (
 ) => {
   if (res.headersSent) {
     return _next(err);
+  }
+
+  if (err instanceof multer.MulterError) {
+    return responseHandler(
+      res,
+      false,
+      HTTP_STATUS_CODE.BAD_REQUEST,
+      err.code === "LIMIT_FILE_SIZE" ? "Image must be 5 MB or smaller" : err.message,
+    );
   }
 
   // Handle body-parser errors

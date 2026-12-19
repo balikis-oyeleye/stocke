@@ -9,6 +9,7 @@ import { z } from "zod";
 export const updateUserService = async (
   payload: z.infer<typeof updateUserSchema>,
   userId?: AuthenticatedUser["_id"],
+  image?: string,
 ) => {
   if (!userId)
     throw new AppError("User not found", HTTP_STATUS_CODE.UNAUTHORIZED);
@@ -16,6 +17,7 @@ export const updateUserService = async (
   const allowedUpdates = {
     ...(payload.first_name && { first_name: payload.first_name }),
     ...(payload.last_name && { last_name: payload.last_name }),
+    ...(image && { image }),
   };
 
   if (Object.keys(allowedUpdates).length === 0)

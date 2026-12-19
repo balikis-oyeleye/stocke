@@ -4,6 +4,39 @@ import { HTTP_STATUS_CODE } from "../../utils/http-status-code";
 import { createAuthenticatedUser } from "../../helpers/test";
 import { User } from "./user.model";
 
+vi.mock("../../configs/cloudinary", async () => {
+  const { PassThrough } = await import("node:stream");
+  return {
+    cloudinary: {
+      uploader: {
+        destroy: vi.fn((_id: string, _options: unknown, callback: (error: Error | null) => void) =>
+          callback(null),
+        ),
+        upload_stream: vi.fn(
+          (
+            _options: unknown,
+            callback: (
+              error: Error | null,
+              response?: { secure_url: string; bytes: number; public_id: string },
+            ) => void,
+          ) => {
+            const stream = new PassThrough();
+            stream.resume();
+            stream.on("finish", () =>
+              callback(null, {
+                secure_url: "https://res.cloudinary.com/test/image/upload/profile.png",
+                bytes: 12,
+                public_id: "uploads/profile",
+              }),
+            );
+            return stream;
+          },
+        ),
+      },
+    },
+  };
+});
+
 const user = {
   first_name: "Jane",
   last_name: "Doe",
@@ -99,6 +132,83 @@ describe("PATCH /me", () => {
       first_name: "Janet",
       last_name: "Smith",
     });
+  });
+
+  it("uploads an image with the profile fields", async () => {
+    const { createdUser, accessToken } = await createAuthenticatedUser(user);
+    const image = "https://res.cloudinary.com/test/image/upload/profile.png";
+
+    const res = await request(app)
+      .patch("/api/v1/users/me")
+      .set("Cookie", accessToken)
+      .field("first_name", "  Janet  ")
+      .attach("image", Buffer.from("image bytes"), {
+        filename: "profile.png",
+        contentType: "image/png",
+      })
+      .expect(HTTP_STATUS_CODE.OK);
+
+    expect(res.body.data).toStrictEqual({
+      ...user,
+      first_name: "Janet",
+      image,
+      _id: createdUser.id,
+    });
+    expect(await User.findById(createdUser.id)).toMatchObject({
+      first_name: "Janet",
+      image,
+    });
+  });
+
+  it("accepts an image without name changes", async () => {
+    const { createdUser, accessToken } = await createAuthenticatedUser(user);
+
+    const res = await request(app)
+      .patch("/api/v1/users/me")
+      .set("Cookie", accessToken)
+      .attach("image", Buffer.from("image bytes"), {
+        filename: "profile.jpg",
+        contentType: "image/jpeg",
+      })
+      .expect(HTTP_STATUS_CODE.OK);
+
+    expect(res.body.data).toMatchObject({
+      ...user,
+      image: "https://res.cloudinary.com/test/image/upload/profile.png",
+    });
+    expect((await User.findById(createdUser.id))?.image).toBe(res.body.data.image);
+  });
+
+  it("rejects unsupported image types", async () => {
+    const { createdUser, accessToken } = await createAuthenticatedUser(user);
+
+    const res = await request(app)
+      .patch("/api/v1/users/me")
+      .set("Cookie", accessToken)
+      .attach("image", Buffer.from("text"), {
+        filename: "profile.txt",
+        contentType: "text/plain",
+      })
+      .expect(HTTP_STATUS_CODE.BAD_REQUEST);
+
+    expect(res.body.message).toBe("Only JPEG and PNG images are allowed");
+    expect((await User.findById(createdUser.id))?.image).toBeUndefined();
+  });
+
+  it("rejects images larger than 5 MB", async () => {
+    const { createdUser, accessToken } = await createAuthenticatedUser(user);
+
+    const res = await request(app)
+      .patch("/api/v1/users/me")
+      .set("Cookie", accessToken)
+      .attach("image", Buffer.alloc(5 * 1024 * 1024 + 1), {
+        filename: "profile.png",
+        contentType: "image/png",
+      })
+      .expect(HTTP_STATUS_CODE.BAD_REQUEST);
+
+    expect(res.body.message).toBe("Image must be 5 MB or smaller");
+    expect((await User.findById(createdUser.id))?.image).toBeUndefined();
   });
 
   it("returns the same public fields when the user has an image", async () => {
