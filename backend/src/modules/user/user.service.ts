@@ -10,7 +10,8 @@ export const updateUserService = async (
   payload: z.infer<typeof updateUserSchema>,
   userId?: AuthenticatedUser["_id"],
 ) => {
-  if (!userId) throw new AppError("User not found", HTTP_STATUS_CODE.NOT_FOUND);
+  if (!userId)
+    throw new AppError("User not found", HTTP_STATUS_CODE.UNAUTHORIZED);
 
   const allowedUpdates = {
     ...(payload.first_name && { first_name: payload.first_name }),
@@ -19,7 +20,7 @@ export const updateUserService = async (
 
   if (Object.keys(allowedUpdates).length === 0)
     throw new AppError(
-      "No valid fields provided for updated",
+      "No valid fields provided for update",
       HTTP_STATUS_CODE.BAD_REQUEST,
     );
 
@@ -33,7 +34,7 @@ export const updateUserService = async (
   );
 
   if (!updatedUser)
-    throw new AppError("User not found", HTTP_STATUS_CODE.UNAUTHORIZED);
+    throw new AppError("User not found", HTTP_STATUS_CODE.NOT_FOUND);
 
   return cleanUserData(updatedUser);
 };
