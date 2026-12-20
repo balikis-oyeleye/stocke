@@ -22,3 +22,28 @@ export const validateRequestSchema = (schema: ZodType) => {
     next();
   };
 };
+
+export const validateQuerySchema = (schema: ZodType) => {
+  return (req: Request, res: Response, next: NextFunction) => {
+    const rawData = schema.safeParse(req.query);
+
+    if (!rawData.success) {
+      return responseHandler(
+        res,
+        false,
+        HTTP_STATUS_CODE.BAD_REQUEST,
+        "Validation failed. Please check your query params and try again.",
+        { errors: z.flattenError(rawData.error) },
+      );
+    }
+
+    // Express 5 exposes query through a getter, so assignment cannot replace it.
+    Object.defineProperty(req, "query", {
+      value: rawData.data,
+      configurable: true,
+      enumerable: true,
+    });
+
+    next();
+  };
+};
