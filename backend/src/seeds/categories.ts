@@ -1,38 +1,33 @@
 import { Category } from "../modules/categories/categories.model";
 
 const categories = [
-  {
-    name: "Electronics",
-  },
-  {
-    name: "Fashion",
-  },
-  {
-    name: "Health & Beauty",
-  },
-  {
-    name: "Home & Office",
-  },
-  {
-    name: "Computing",
-  },
-  {
-    name: "Groceries",
-  },
-  {
-    name: "Sports & Fitness",
-  },
-  {
-    name: "Baby Products",
-  },
+  { name: "Electronics" },
+  { name: "Fashion" },
+  { name: "Health & Beauty" },
+  { name: "Home & Office" },
+  { name: "Computing" },
+  { name: "Groceries" },
+  { name: "Sports & Fitness" },
+  { name: "Baby Products" },
 ];
 
-const seedCategoriesData = async () => {
-  try {
-    await Category.insertMany(categories);
-  } catch (error) {
-    return error;
-  }
-};
+export const seedCategoriesData = async () => {
+  const result = await Category.bulkWrite(
+    categories.map((category) => ({
+      updateOne: {
+        filter: { name: category.name },
+        update: {
+          $setOnInsert: {
+            ...category,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          },
+        },
+        upsert: true,
+        timestamps: false,
+      },
+    })),
+  );
 
-void seedCategoriesData();
+  console.log(`Categories seeded: ${result.upsertedCount} inserted`);
+};
