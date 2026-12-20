@@ -6,6 +6,7 @@ export const categoriesSchema = new mongoose.Schema(
       type: String,
       unique: true,
       trim: true,
+      require: true,
     },
   },
   {

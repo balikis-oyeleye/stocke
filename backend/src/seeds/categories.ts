@@ -11,6 +11,9 @@ const categories = [
     name: "Health & Beauty",
   },
   {
+    name: "Home & Office",
+  },
+  {
     name: "Computing",
   },
   {
