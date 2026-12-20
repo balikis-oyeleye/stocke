@@ -23,8 +23,8 @@ export const getCategories = async (
   );
 };
 
-export const getCategoryById = async (req: Request, res: Response) => {
-  const category = await getCategoryByIdService(req.params?.id as string);
+export const getCategoryById = async (req: Request<{ id: string }>, res: Response) => {
+  const category = await getCategoryByIdService(req.params.id);
 
   return responseHandler(
     res,

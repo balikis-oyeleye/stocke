@@ -47,3 +47,21 @@ export const validateQuerySchema = (schema: ZodType) => {
     next();
   };
 };
+
+export const validateParamsSchema = (schema: ZodType) => {
+  return (req: Request, res: Response, next: NextFunction) => {
+    const rawData = schema.safeParse(req.params);
+
+    if (!rawData.success) {
+      return responseHandler(
+        res,
+        false,
+        HTTP_STATUS_CODE.BAD_REQUEST,
+        "Validation failed. Please check your route params and try again.",
+        { errors: z.flattenError(rawData.error) },
+      );
+    }
+
+    next();
+  };
+};
