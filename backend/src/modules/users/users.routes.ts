@@ -1,7 +1,7 @@
 import express from "express";
 import { protectedRoutes } from "../../middlewares/auth";
-import { getUserDetails, updateUserDetails } from "./user.controller";
-import { updateUserSchema } from "./user.schema";
+import { getUserDetails, updateUserDetails } from "./users.controller";
+import { updateUserSchema } from "./users.schema";
 import { validateRequestSchema } from "../../middlewares/validate-request-schema";
 import { upload } from "../../middlewares/multer";
 

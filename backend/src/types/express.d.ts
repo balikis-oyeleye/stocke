@@ -1,4 +1,4 @@
-import type { UserDocument } from "../modules/user/user.model.js";
+import type { UserDocument } from "../modules/users/users.model.js";
 
 export type AuthenticatedUser = Pick<
   UserDocument,

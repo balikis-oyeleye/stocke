@@ -2,8 +2,8 @@ import { cleanUserData } from "../../helpers/user";
 import { AuthenticatedUser } from "../../types/express";
 import { AppError } from "../../utils/error";
 import { HTTP_STATUS_CODE } from "../../utils/http-status-code";
-import { User, type IUser } from "./user.model";
-import { updateUserSchema } from "./user.schema";
+import { User, type IUser } from "./users.model";
+import { updateUserSchema } from "./users.schema";
 import { z } from "zod";
 import { deleteImage, uploadImage } from "../../service/image-upload";
 
@@ -54,7 +54,10 @@ export const updateUserService = async (
       try {
         await deleteImage(uploadedImage.publicId);
       } catch (cleanupError) {
-        console.error("Failed to remove unassigned profile image", cleanupError);
+        console.error(
+          "Failed to remove unassigned profile image",
+          cleanupError,
+        );
       }
     }
     throw error;

@@ -1,7 +1,7 @@
 import { Express } from "express";
 import { authRouter } from "./auth/local/auth.routes";
 import { oauthRouter } from "./auth/oauth/auth.routes";
-import { userRouter } from "./user/user.routes";
+import { userRouter } from "./users/users.routes";
 
 export const setupRoutes = (app: Express) => {
   app.use("/api/v1/auth", authRouter);

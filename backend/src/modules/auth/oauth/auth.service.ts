@@ -1,11 +1,12 @@
 import type { Profile } from "passport-google-oauth20";
-import { User } from "../../user/user.model";
+import { User } from "../../users/users.model";
 import { AppError } from "../../../utils/error";
 import { HTTP_STATUS_CODE } from "../../../utils/http-status-code";
 
 export const googleAuthService = async (profile: Profile) => {
-  const email = profile.emails?.find((entry) => entry.verified)?.value
-    ?.trim()
+  const email = profile.emails
+    ?.find((entry) => entry.verified)
+    ?.value?.trim()
     .toLowerCase();
 
   if (!profile.id || !email || profile._json.email_verified !== true) {

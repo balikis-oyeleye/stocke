@@ -2,8 +2,8 @@ import { Request, Response } from "express";
 import { responseHandler } from "../../helpers/response-handler";
 import { HTTP_STATUS_CODE } from "../../utils/http-status-code";
 import { ValidatedRequest } from "../../types/request";
-import { updateUserSchema } from "./user.schema";
-import { updateUserService } from "./user.service";
+import { updateUserSchema } from "./users.schema";
+import { updateUserService } from "./users.service";
 
 export const getUserDetails = (req: Request, res: Response) => {
   const user = req.user;

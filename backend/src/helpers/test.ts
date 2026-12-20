@@ -3,7 +3,7 @@ import { app } from "../app";
 import { ACCESS_TOKEN } from "../constants/auth";
 import { HTTP_STATUS_CODE } from "../utils/http-status-code";
 import { hashPassword } from "../utils/encryption";
-import { User, type IUser } from "../modules/user/user.model";
+import { User, type IUser } from "../modules/users/users.model";
 
 export const cookieHeader = (
   headers: string | string[] | undefined,

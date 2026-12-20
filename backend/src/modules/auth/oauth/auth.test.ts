@@ -4,14 +4,15 @@ import type { Profile } from "passport-google-oauth20";
 import { app } from "../../../app";
 import env from "../../../configs/env";
 import { ACCESS_TOKEN, REFRESH_TOKEN } from "../../../constants/auth";
-import { User } from "../../user/user.model";
+import { User } from "../../users/users.model";
 import { googleAuthService } from "./auth.service";
 import { verifyToken } from "../../../utils/token";
 import { HTTP_STATUS_CODE } from "../../../utils/http-status-code";
 import { cookieHeader } from "../../../helpers/test";
 
 vi.mock("../../../configs/env", async (importOriginal) => {
-  const original = await importOriginal<typeof import("../../../configs/env")>();
+  const original =
+    await importOriginal<typeof import("../../../configs/env")>();
   return {
     default: {
       ...original.default,
@@ -62,7 +63,10 @@ describe("Google OAuth", () => {
       .get("/api/v1/auth/google")
       .expect(HTTP_STATUS_CODE.FOUND);
     const redirect = new URL(res.headers.location);
-    const stateCookie = cookieHeader(res.headers["set-cookie"], "stock-google-oauth-state");
+    const stateCookie = cookieHeader(
+      res.headers["set-cookie"],
+      "stock-google-oauth-state",
+    );
 
     expect(redirect.hostname).toBe("accounts.google.com");
     expect(redirect.searchParams.get("scope")?.split(" ")).toEqual([
@@ -70,15 +74,19 @@ describe("Google OAuth", () => {
       "email",
     ]);
     expect(redirect.searchParams.get("state")).toMatch(/^[0-9a-f]{64}$/);
-    expect(stateCookie).toContain(`stock-google-oauth-state=${redirect.searchParams.get("state")}`);
+    expect(stateCookie).toContain(
+      `stock-google-oauth-state=${redirect.searchParams.get("state")}`,
+    );
     expect(stateCookie).toMatch(/; HttpOnly(?:;|$)/i);
     expect(stateCookie).toMatch(/; Path=\/api\/v1\/auth\/google(?:;|$)/i);
   });
 
   it("rejects malformed state and clears the state cookie", async () => {
     const start = await request(app).get("/api/v1/auth/google");
-    const stateCookie = cookieHeader(start.headers["set-cookie"], "stock-google-oauth-state")
-      ?.split(";")[0];
+    const stateCookie = cookieHeader(
+      start.headers["set-cookie"],
+      "stock-google-oauth-state",
+    )?.split(";")[0];
 
     const res = await request(app)
       .get("/api/v1/auth/google/callback")
@@ -87,7 +95,10 @@ describe("Google OAuth", () => {
       .expect(HTTP_STATUS_CODE.UNAUTHORIZED);
 
     expect(res.body.message).toBe("Google authentication failed.");
-    const cleared = cookieHeader(res.headers["set-cookie"], "stock-google-oauth-state");
+    const cleared = cookieHeader(
+      res.headers["set-cookie"],
+      "stock-google-oauth-state",
+    );
     expect(cleared).not.toMatch(/; Max-Age=/i);
     expect(cleared).toMatch(/; Path=\/api\/v1\/auth\/google(?:;|$)/i);
   });
@@ -107,8 +118,10 @@ describe("Google OAuth", () => {
 
     const start = await request(app).get("/api/v1/auth/google");
     const state = new URL(start.headers.location).searchParams.get("state");
-    const stateCookie = cookieHeader(start.headers["set-cookie"], "stock-google-oauth-state")
-      ?.split(";")[0];
+    const stateCookie = cookieHeader(
+      start.headers["set-cookie"],
+      "stock-google-oauth-state",
+    )?.split(";")[0];
 
     const res = await request(app)
       .get("/api/v1/auth/google/callback")
@@ -147,7 +160,9 @@ describe("Google OAuth", () => {
     await expect(googleAuthService(googleProfile)).rejects.toMatchObject({
       statusCode: HTTP_STATUS_CODE.CONFLICT,
     });
-    expect((await User.findById(localUser.id).select("+google_id"))?.google_id).toBeUndefined();
+    expect(
+      (await User.findById(localUser.id).select("+google_id"))?.google_id,
+    ).toBeUndefined();
   });
 
   it("rejects a Google profile without a verified email", async () => {

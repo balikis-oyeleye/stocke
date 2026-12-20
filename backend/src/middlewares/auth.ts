@@ -1,7 +1,7 @@
 import env from "../configs/env.js";
 import { ACCESS_TOKEN } from "../constants/auth.js";
 import { responseHandler } from "../helpers/response-handler.js";
-import { User } from "../modules/user/user.model.js";
+import { User } from "../modules/users/users.model.js";
 import { HTTP_STATUS_CODE } from "../utils/http-status-code.js";
 import { verifyToken } from "../utils/token.js";
 import type { Request, Response, NextFunction } from "express";

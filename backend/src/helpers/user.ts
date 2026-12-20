@@ -1,4 +1,4 @@
-import { User, UserDocument } from "../modules/user/user.model";
+import { User, UserDocument } from "../modules/users/users.model";
 import { AppError } from "../utils/error";
 import { HTTP_STATUS_CODE } from "../utils/http-status-code";
 

@@ -3,7 +3,7 @@ import { generateOtp, validateOtp } from "../../../helpers/otp";
 import { sendEmail } from "../../../service/email";
 import { verificationEmailTemplate } from "../../../templates/verification-email";
 import { forgotPasswordEmailTemplate } from "../../../templates/forgot-password";
-import { User, type UserDocument } from "../../user/user.model";
+import { User, type UserDocument } from "../../users/users.model";
 import type { z } from "zod";
 import type {
   changePasswordSchema,

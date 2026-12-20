@@ -1,7 +1,7 @@
 import request from "supertest";
 import { app } from "../../../app";
 import { HTTP_STATUS_CODE } from "../../../utils/http-status-code";
-import { User, type IUser } from "../../user/user.model";
+import { User, type IUser } from "../../users/users.model";
 import { sendEmail } from "../../../service/email";
 import { ACCESS_TOKEN, REFRESH_TOKEN } from "../../../constants/auth";
 import { comparePassword, hashPassword } from "../../../utils/encryption";
@@ -47,7 +47,9 @@ describe("POST /register", () => {
     expect(user).not.toBeNull();
     expect(user).toMatchObject(payload);
     expect(user?.password_hash).not.toBe(payloadWithPassword.password);
-    expect(await comparePassword(payloadWithPassword.password, user!.password_hash)).toBe(true);
+    expect(
+      await comparePassword(payloadWithPassword.password, user!.password_hash),
+    ).toBe(true);
     expect(user?.email_verified).toBe(false);
     expect(sendEmail).toHaveBeenCalledTimes(1);
     expect(sendEmail).toHaveBeenCalledWith(
@@ -248,7 +250,10 @@ describe("POST /forgot-password", () => {
 
     expect(res.body.success).toBe(true);
     expect(sendEmail).toHaveBeenCalledWith(
-      expect.objectContaining({ to: payload.email, subject: "Reset your Stocke password" }),
+      expect.objectContaining({
+        to: payload.email,
+        subject: "Reset your Stocke password",
+      }),
     );
     const user = await User.findOne({ email: payload.email }).select(
       "+password_otp_hash +password_otp_expiry",
@@ -289,7 +294,11 @@ describe("POST /reset-password", () => {
 
     const res = await request(app)
       .post("/api/v1/auth/reset-password")
-      .send({ email: payload.email, otp: "123456", password: "NewPassword123@" })
+      .send({
+        email: payload.email,
+        otp: "123456",
+        password: "NewPassword123@",
+      })
       .expect(HTTP_STATUS_CODE.OK);
 
     expect(res.body.message).toBe("Password reset successfully");
@@ -297,8 +306,12 @@ describe("POST /reset-password", () => {
       "+password_otp_hash +password_hash",
     );
     expect(user?.password_otp_hash).toBeUndefined();
-    expect(await comparePassword("NewPassword123@", user!.password_hash)).toBe(true);
-    expect(await comparePassword(payloadWithPassword.password, user!.password_hash)).toBe(false);
+    expect(await comparePassword("NewPassword123@", user!.password_hash)).toBe(
+      true,
+    );
+    expect(
+      await comparePassword(payloadWithPassword.password, user!.password_hash),
+    ).toBe(false);
     await request(app)
       .post("/api/v1/auth/login")
       .send({ email: payload.email, password: "NewPassword123@" })
@@ -313,7 +326,11 @@ describe("POST /reset-password", () => {
 
     const res = await request(app)
       .post("/api/v1/auth/reset-password")
-      .send({ email: payload.email, otp: "654321", password: "NewPassword123@" })
+      .send({
+        email: payload.email,
+        otp: "654321",
+        password: "NewPassword123@",
+      })
       .expect(HTTP_STATUS_CODE.BAD_REQUEST);
 
     expect(res.body.message).toBe("Invalid or expired verification code.");
@@ -331,7 +348,11 @@ describe("POST /reset-password", () => {
 
     const res = await request(app)
       .post("/api/v1/auth/reset-password")
-      .send({ email: payload.email, otp: "123456", password: "NewPassword123@" })
+      .send({
+        email: payload.email,
+        otp: "123456",
+        password: "NewPassword123@",
+      })
       .expect(HTTP_STATUS_CODE.TOO_MANY_REQUESTS);
 
     expect(res.body.message).toBe(
@@ -349,13 +370,19 @@ describe("POST /reset-password", () => {
 
     await request(app)
       .post("/api/v1/auth/reset-password")
-      .send({ email: payload.email, otp: "123456", password: "NewPassword123@" })
+      .send({
+        email: payload.email,
+        otp: "123456",
+        password: "NewPassword123@",
+      })
       .expect(HTTP_STATUS_CODE.OK);
 
     const user = await User.findOne({ email: payload.email }).select(
       "+password_hash +password_otp_retry_count +password_otp_retry_window_start",
     );
-    expect(await comparePassword("NewPassword123@", user!.password_hash)).toBe(true);
+    expect(await comparePassword("NewPassword123@", user!.password_hash)).toBe(
+      true,
+    );
     expect(user?.password_otp_retry_count).toBe(0);
     expect(user?.password_otp_retry_window_start).toBeUndefined();
   });
@@ -368,7 +395,11 @@ describe("POST /reset-password", () => {
 
     const res = await request(app)
       .post("/api/v1/auth/reset-password")
-      .send({ email: payload.email, otp: "123456", password: "NewPassword123@" })
+      .send({
+        email: payload.email,
+        otp: "123456",
+        password: "NewPassword123@",
+      })
       .expect(HTTP_STATUS_CODE.BAD_REQUEST);
 
     expect(res.body.message).toBe("Invalid or expired verification code.");
@@ -379,10 +410,15 @@ describe("POST /change-password", () => {
   it("requires authentication", async () => {
     const res = await request(app)
       .post("/api/v1/auth/change-password")
-      .send({ current_password: payloadWithPassword.password, new_password: "NewPassword123@" })
+      .send({
+        current_password: payloadWithPassword.password,
+        new_password: "NewPassword123@",
+      })
       .expect(HTTP_STATUS_CODE.UNAUTHORIZED);
 
-    expect(res.body.message).toBe("Authentication required. Please log in to continue.");
+    expect(res.body.message).toBe(
+      "Authentication required. Please log in to continue.",
+    );
   });
 
   it("rejects an incorrect current password", async () => {
@@ -394,10 +430,15 @@ describe("POST /change-password", () => {
     const res = await request(app)
       .post("/api/v1/auth/change-password")
       .set("Cookie", cookie(login.headers["set-cookie"], ACCESS_TOKEN)!)
-      .send({ current_password: "WrongPassword123", new_password: "NewPassword123@" })
+      .send({
+        current_password: "WrongPassword123",
+        new_password: "NewPassword123@",
+      })
       .expect(HTTP_STATUS_CODE.BAD_REQUEST);
 
-    expect(res.body.message).toBe("The current password you entered is incorrect.");
+    expect(res.body.message).toBe(
+      "The current password you entered is incorrect.",
+    );
   });
 
   it("changes the password for an authenticated user", async () => {
@@ -409,7 +450,10 @@ describe("POST /change-password", () => {
     const res = await request(app)
       .post("/api/v1/auth/change-password")
       .set("Cookie", cookie(login.headers["set-cookie"], ACCESS_TOKEN)!)
-      .send({ current_password: payloadWithPassword.password, new_password: "NewPassword123@" })
+      .send({
+        current_password: payloadWithPassword.password,
+        new_password: "NewPassword123@",
+      })
       .expect(HTTP_STATUS_CODE.OK);
 
     expect(res.body.message).toBe("Password changed successfully");
@@ -439,11 +483,17 @@ describe("POST /refresh-token", () => {
     expect(res.body.message).toBe("Access Token updated successfully");
     expect(cookie(res.headers["set-cookie"], ACCESS_TOKEN)).toBeTruthy();
     expect(cookie(res.headers["set-cookie"], REFRESH_TOKEN)).toBeUndefined();
-    const refreshedAccessCookie = cookie(res.headers["set-cookie"], ACCESS_TOKEN);
+    const refreshedAccessCookie = cookie(
+      res.headers["set-cookie"],
+      ACCESS_TOKEN,
+    );
     const protectedResponse = await request(app)
       .post("/api/v1/auth/change-password")
       .set("Cookie", refreshedAccessCookie!)
-      .send({ current_password: "WrongPassword123", new_password: "NewPassword123@" })
+      .send({
+        current_password: "WrongPassword123",
+        new_password: "NewPassword123@",
+      })
       .expect(HTTP_STATUS_CODE.BAD_REQUEST);
     expect(protectedResponse.body.message).toBe(
       "The current password you entered is incorrect.",
@@ -504,7 +554,10 @@ describe("POST /resend-verification-code", () => {
       .expect(HTTP_STATUS_CODE.OK);
 
     expect(sendEmail).toHaveBeenCalledWith(
-      expect.objectContaining({ to: payload.email, subject: "Resent Verification Code" }),
+      expect.objectContaining({
+        to: payload.email,
+        subject: "Resent Verification Code",
+      }),
     );
     const user = await User.findOne({ email: payload.email }).select(
       "+verification_otp_hash",
@@ -523,7 +576,10 @@ describe("POST /resend-verification-code", () => {
     }
     await User.updateOne(
       { email: payload.email },
-      { $set: { email_verified: true }, $unset: { verification_otp_last_requested: 1 } },
+      {
+        $set: { email_verified: true },
+        $unset: { verification_otp_last_requested: 1 },
+      },
     );
     const verifiedUser = await User.findOne({ email: payload.email }).select(
       "+email_verified +verification_otp_last_requested",
@@ -545,8 +601,12 @@ describe("POST /logout", () => {
       .expect(HTTP_STATUS_CODE.OK);
 
     expect(res.body.message).toBe("Logged out successfully");
-    expect(cookie(res.headers["set-cookie"], ACCESS_TOKEN)).toBe(`${ACCESS_TOKEN}=`);
-    expect(cookie(res.headers["set-cookie"], REFRESH_TOKEN)).toBe(`${REFRESH_TOKEN}=`);
+    expect(cookie(res.headers["set-cookie"], ACCESS_TOKEN)).toBe(
+      `${ACCESS_TOKEN}=`,
+    );
+    expect(cookie(res.headers["set-cookie"], REFRESH_TOKEN)).toBe(
+      `${REFRESH_TOKEN}=`,
+    );
     for (const name of [ACCESS_TOKEN, REFRESH_TOKEN]) {
       const header = cookieHeader(res.headers["set-cookie"], name);
       const expiry = header?.match(/; Expires=([^;]+)/i)?.[1];

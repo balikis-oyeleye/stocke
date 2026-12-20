@@ -2,7 +2,7 @@ import request from "supertest";
 import { app } from "../../app";
 import { HTTP_STATUS_CODE } from "../../utils/http-status-code";
 import { createAuthenticatedUser } from "../../helpers/test";
-import { User } from "./user.model";
+import { User } from "./users.model";
 import { cloudinary } from "../../configs/cloudinary";
 
 const uploadState = vi.hoisted(() => ({ fail: false, nextId: 0 }));
@@ -22,13 +22,18 @@ vi.mock("../../configs/cloudinary", async () => {
             _options: unknown,
             callback: (
               error: Error | null,
-              response?: { secure_url: string; bytes: number; public_id: string },
+              response?: {
+                secure_url: string;
+                bytes: number;
+                public_id: string;
+              },
             ) => void,
           ) => {
             const stream = new PassThrough();
             stream.resume();
             stream.on("finish", () => {
-              if (uploadState.fail) return callback(new Error("Cloudinary unavailable"));
+              if (uploadState.fail)
+                return callback(new Error("Cloudinary unavailable"));
               const publicId = `uploads/profile-${++uploadState.nextId}`;
               callback(null, {
                 secure_url: `https://res.cloudinary.com/test/image/upload/${publicId}.png`,
@@ -127,7 +132,10 @@ describe("PATCH /me", () => {
   it("rejects unauthenticated image uploads before calling Cloudinary", async () => {
     await request(app)
       .patch("/api/v1/users/me")
-      .attach("image", png, { filename: "profile.png", contentType: "image/png" })
+      .attach("image", png, {
+        filename: "profile.png",
+        contentType: "image/png",
+      })
       .expect(HTTP_STATUS_CODE.UNAUTHORIZED);
 
     expect(cloudinary.uploader.upload_stream).not.toHaveBeenCalled();
@@ -157,7 +165,8 @@ describe("PATCH /me", () => {
 
   it("uploads an image with the profile fields", async () => {
     const { createdUser, accessToken } = await createAuthenticatedUser(user);
-    const image = "https://res.cloudinary.com/test/image/upload/uploads/profile-1.png";
+    const image =
+      "https://res.cloudinary.com/test/image/upload/uploads/profile-1.png";
 
     const res = await request(app)
       .patch("/api/v1/users/me")
@@ -195,9 +204,12 @@ describe("PATCH /me", () => {
 
     expect(res.body.data).toMatchObject({
       ...user,
-      image: "https://res.cloudinary.com/test/image/upload/uploads/profile-1.png",
+      image:
+        "https://res.cloudinary.com/test/image/upload/uploads/profile-1.png",
     });
-    expect((await User.findById(createdUser.id))?.image).toBe(res.body.data.image);
+    expect((await User.findById(createdUser.id))?.image).toBe(
+      res.body.data.image,
+    );
   });
 
   it("rejects unsupported image types", async () => {
@@ -224,10 +236,15 @@ describe("PATCH /me", () => {
       .patch("/api/v1/users/me")
       .set("Cookie", accessToken)
       .field("first_name", "J")
-      .attach("image", png, { filename: "profile.png", contentType: "image/png" })
+      .attach("image", png, {
+        filename: "profile.png",
+        contentType: "image/png",
+      })
       .expect(HTTP_STATUS_CODE.BAD_REQUEST);
 
-    expect(res.body.errors.fieldErrors.first_name).toEqual([expect.any(String)]);
+    expect(res.body.errors.fieldErrors.first_name).toEqual([
+      expect.any(String),
+    ]);
     expect(cloudinary.uploader.upload_stream).not.toHaveBeenCalled();
     expect((await User.findById(createdUser.id))?.image).toBeUndefined();
   });
@@ -252,18 +269,26 @@ describe("PATCH /me", () => {
     const { createdUser, accessToken } = await createAuthenticatedUser(user);
     await User.updateOne(
       { _id: createdUser.id },
-      { image: "https://res.cloudinary.com/test/old.png", image_public_id: "uploads/old" },
+      {
+        image: "https://res.cloudinary.com/test/old.png",
+        image_public_id: "uploads/old",
+      },
     );
 
     const res = await request(app)
       .patch("/api/v1/users/me")
       .set("Cookie", accessToken)
-      .attach("image", png, { filename: "profile.png", contentType: "image/png" })
+      .attach("image", png, {
+        filename: "profile.png",
+        contentType: "image/png",
+      })
       .expect(HTTP_STATUS_CODE.OK);
 
     expect(res.body.data.image).toContain("profile-1.png");
     expect(res.body.data).not.toHaveProperty("image_public_id");
-    expect(await User.findById(createdUser.id).select("+image_public_id")).toMatchObject({
+    expect(
+      await User.findById(createdUser.id).select("+image_public_id"),
+    ).toMatchObject({
       image: res.body.data.image,
       image_public_id: "uploads/profile-1",
     });
@@ -272,13 +297,19 @@ describe("PATCH /me", () => {
 
   it("preserves the existing image when Cloudinary upload fails", async () => {
     const oldImage = "https://res.cloudinary.com/test/old.png";
-    const { createdUser, accessToken } = await createAuthenticatedUser({ ...user, image: oldImage });
+    const { createdUser, accessToken } = await createAuthenticatedUser({
+      ...user,
+      image: oldImage,
+    });
     uploadState.fail = true;
 
     const res = await request(app)
       .patch("/api/v1/users/me")
       .set("Cookie", accessToken)
-      .attach("image", png, { filename: "profile.png", contentType: "image/png" })
+      .attach("image", png, {
+        filename: "profile.png",
+        contentType: "image/png",
+      })
       .expect(HTTP_STATUS_CODE.SERVICE_UNAVAILABLE);
 
     expect(res.body.message).toBe("Unable to upload image");
@@ -288,19 +319,29 @@ describe("PATCH /me", () => {
 
   it("deletes the new asset when the database update fails", async () => {
     const oldImage = "https://res.cloudinary.com/test/old.png";
-    const { createdUser, accessToken } = await createAuthenticatedUser({ ...user, image: oldImage });
-    const update = vi.spyOn(User, "findByIdAndUpdate").mockRejectedValueOnce(new Error("Database failed"));
+    const { createdUser, accessToken } = await createAuthenticatedUser({
+      ...user,
+      image: oldImage,
+    });
+    const update = vi
+      .spyOn(User, "findByIdAndUpdate")
+      .mockRejectedValueOnce(new Error("Database failed"));
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
 
     try {
       await request(app)
         .patch("/api/v1/users/me")
         .set("Cookie", accessToken)
-        .attach("image", png, { filename: "profile.png", contentType: "image/png" })
+        .attach("image", png, {
+          filename: "profile.png",
+          contentType: "image/png",
+        })
         .expect(HTTP_STATUS_CODE.INTERNAL_SERVER_ERROR);
 
       expect((await User.findById(createdUser.id))?.image).toBe(oldImage);
-      expect(cloudinary.uploader.destroy).toHaveBeenCalledWith("uploads/profile-1");
+      expect(cloudinary.uploader.destroy).toHaveBeenCalledWith(
+        "uploads/profile-1",
+      );
     } finally {
       update.mockRestore();
       log.mockRestore();
@@ -316,10 +357,15 @@ describe("PATCH /me", () => {
     const res = await request(app)
       .patch("/api/v1/users/me")
       .set("Cookie", accessToken)
-      .attach("image", png, { filename: "profile.png", contentType: "image/png" })
+      .attach("image", png, {
+        filename: "profile.png",
+        contentType: "image/png",
+      })
       .expect(HTTP_STATUS_CODE.OK);
 
-    expect((await User.findById(createdUser.id))?.image).toBe(res.body.data.image);
+    expect((await User.findById(createdUser.id))?.image).toBe(
+      res.body.data.image,
+    );
     expect(cloudinary.uploader.destroy).not.toHaveBeenCalled();
   });
 
@@ -327,20 +373,33 @@ describe("PATCH /me", () => {
     const { createdUser, accessToken } = await createAuthenticatedUser(user);
     await User.updateOne(
       { _id: createdUser.id },
-      { image: "https://res.cloudinary.com/test/old.png", image_public_id: "uploads/old" },
+      {
+        image: "https://res.cloudinary.com/test/old.png",
+        image_public_id: "uploads/old",
+      },
     );
-    vi.mocked(cloudinary.uploader.destroy).mockRejectedValueOnce(new Error("Delete failed"));
+    vi.mocked(cloudinary.uploader.destroy).mockRejectedValueOnce(
+      new Error("Delete failed"),
+    );
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
 
     try {
       const res = await request(app)
         .patch("/api/v1/users/me")
         .set("Cookie", accessToken)
-        .attach("image", png, { filename: "profile.png", contentType: "image/png" })
+        .attach("image", png, {
+          filename: "profile.png",
+          contentType: "image/png",
+        })
         .expect(HTTP_STATUS_CODE.OK);
 
-      expect((await User.findById(createdUser.id))?.image).toBe(res.body.data.image);
-      expect(log).toHaveBeenCalledWith("Failed to remove previous profile image", expect.any(Error));
+      expect((await User.findById(createdUser.id))?.image).toBe(
+        res.body.data.image,
+      );
+      expect(log).toHaveBeenCalledWith(
+        "Failed to remove previous profile image",
+        expect.any(Error),
+      );
     } finally {
       log.mockRestore();
     }
@@ -384,8 +443,14 @@ describe("PATCH /me", () => {
   });
 
   it.each([
-    [{ first_name: "Janet" }, { first_name: "Janet", last_name: user.last_name }],
-    [{ last_name: "Smith" }, { first_name: user.first_name, last_name: "Smith" }],
+    [
+      { first_name: "Janet" },
+      { first_name: "Janet", last_name: user.last_name },
+    ],
+    [
+      { last_name: "Smith" },
+      { first_name: user.first_name, last_name: "Smith" },
+    ],
   ])("updates only the supplied name", async (update, expected) => {
     const { createdUser, accessToken } = await createAuthenticatedUser(user);
 
