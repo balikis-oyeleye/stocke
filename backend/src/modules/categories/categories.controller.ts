@@ -30,7 +30,7 @@ export const getCategoryById = async (req: Request, res: Response) => {
     res,
     true,
     HTTP_STATUS_CODE.OK,
-    "Categories fetched successfully",
+    "Category fetched successfully",
     { data: category },
   );
 };
