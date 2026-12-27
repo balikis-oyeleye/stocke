@@ -4,12 +4,13 @@ export type Permission =
   | "product:create"
   | "product:read"
   | "product:update"
-  | "product:delete";
+  | "product:delete"
+  | "product:customer-read";
 
 export const ROLE_PERMISSIONS = new Map<ROLE, Permission[]>([
   [
     "Seller",
     ["product:create", "product:read", "product:update", "product:delete"],
   ],
-  ["Customer", ["product:read"]],
+  ["Customer", ["product:customer-read"]],
 ]);
