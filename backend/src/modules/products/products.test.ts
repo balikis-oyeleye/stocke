@@ -349,3 +349,109 @@ describe("product list sorting and filtering", () => {
     }
   });
 });
+
+describe("PATCH /api/v1/products/:id", () => {
+  it("updates the seller's product and returns the saved fields", async () => {
+    const { createdUser, accessToken } = await createAuthenticatedUser(seller);
+    const [oldCategory, newCategory] = await Category.create([
+      { name: "Stationery" },
+      { name: "Electronics" },
+    ]);
+    const product = await Product.create({
+      ...productPayload(oldCategory.id),
+      seller_id: createdUser.id,
+    });
+
+    const res = await request(app)
+      .patch(`/api/v1/products/${product.id}`)
+      .set("Cookie", accessToken)
+      .send({
+        name: "  New notebook  ",
+        price: "25.75",
+        quantity: 0,
+        category_id: newCategory.id,
+        seller_id: newCategory.id,
+      })
+      .expect(HTTP_STATUS_CODE.OK);
+
+    expect(res.body.message).toBe("Product updated successfully");
+    expect(res.body.data).toMatchObject({
+      _id: product.id,
+      name: "New notebook",
+      quantity: 0,
+      category_id: newCategory.id,
+      seller_id: createdUser.id,
+      description: "Lined notebook",
+    });
+    expect(res.body.data.price).toEqual({ $numberDecimal: "25.75" });
+
+    const saved = await Product.findById(product.id);
+    expect(saved?.seller_id?.toString()).toBe(createdUser.id);
+    expect(saved?.category_id?.toString()).toBe(newCategory.id);
+  });
+
+  it("does not update another seller's product", async () => {
+    const { createdUser } = await createAuthenticatedUser(seller);
+    const { accessToken } = await createAuthenticatedUser({
+      ...seller,
+      email: "other-seller@example.com",
+    });
+    const category = await Category.create({ name: "Stationery" });
+    const product = await Product.create({
+      ...productPayload(category.id),
+      seller_id: createdUser.id,
+    });
+
+    const res = await request(app)
+      .patch(`/api/v1/products/${product.id}`)
+      .set("Cookie", accessToken)
+      .send({ name: "Changed" })
+      .expect(HTTP_STATUS_CODE.NOT_FOUND);
+
+    expect(res.body.message).toBe("Product not found");
+    expect((await Product.findById(product.id))?.name).toBe("Notebook");
+  });
+
+  it("rejects empty updates and invalid product IDs", async () => {
+    const { accessToken } = await createAuthenticatedUser(seller);
+    const productId = new Types.ObjectId();
+
+    const empty = await request(app)
+      .patch(`/api/v1/products/${productId}`)
+      .set("Cookie", accessToken)
+      .send({ seller_id: productId.toString() })
+      .expect(HTTP_STATUS_CODE.BAD_REQUEST);
+    expect(empty.body.message).toBe("No valid fields provided for update");
+
+    const invalid = await request(app)
+      .patch("/api/v1/products/invalid")
+      .set("Cookie", accessToken)
+      .send({ name: "Changed" })
+      .expect(HTTP_STATUS_CODE.BAD_REQUEST);
+    expect(invalid.body.message).toBe("Invalid product ID");
+  });
+
+  it("rejects invalid or missing replacement categories", async () => {
+    const { createdUser, accessToken } = await createAuthenticatedUser(seller);
+    const category = await Category.create({ name: "Stationery" });
+    const product = await Product.create({
+      ...productPayload(category.id),
+      seller_id: createdUser.id,
+    });
+
+    const invalid = await request(app)
+      .patch(`/api/v1/products/${product.id}`)
+      .set("Cookie", accessToken)
+      .send({ category_id: "invalid" })
+      .expect(HTTP_STATUS_CODE.BAD_REQUEST);
+    expect(invalid.body.message).toBe("Invalid category ID");
+
+    const missing = await request(app)
+      .patch(`/api/v1/products/${product.id}`)
+      .set("Cookie", accessToken)
+      .send({ category_id: new Types.ObjectId().toString() })
+      .expect(HTTP_STATUS_CODE.NOT_FOUND);
+    expect(missing.body.message).toBe("Category not found");
+    expect((await Product.findById(product.id))?.category_id?.toString()).toBe(category.id);
+  });
+});

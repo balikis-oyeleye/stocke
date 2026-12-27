@@ -14,6 +14,7 @@ import {
   getCustomerProductListService,
   getProductByIdService,
   getProductListService,
+  updateProductService,
 } from "./product.service";
 import { responseHandler } from "../../helpers/response-handler";
 import { HTTP_STATUS_CODE } from "../../utils/http-status-code";
@@ -79,9 +80,24 @@ export const getCustomerProductList = async (
 };
 
 export const updateProduct = async (
-  _req: ValidatedRequestWithParams<{ id: string }, typeof updateProductSchema>,
-  _res: Response,
-) => {};
+  req: ValidatedRequestWithParams<{ id: string }, typeof updateProductSchema>,
+  res: Response,
+) => {
+  const product = await updateProductService(
+    req.params.id,
+    req.body,
+    req.user?._id,
+  );
+
+  return responseHandler(
+    res,
+    true,
+    HTTP_STATUS_CODE.OK,
+    "Product updated successfully",
+    { data: product },
+  );
+};
+
 export const deleteProduct = async (
   _req: Request<{ id: string }>,
   _res: Response,

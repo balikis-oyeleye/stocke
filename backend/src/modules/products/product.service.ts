@@ -8,6 +8,7 @@ import { Product, type IProduct } from "./products.model";
 import type {
   createProductSchema,
   productListQuerySchema,
+  updateProductSchema,
 } from "./products.schema";
 
 type ProductListQuery = z.infer<typeof productListQuerySchema>;
@@ -114,3 +115,49 @@ export const getProductListService = async (
 
 export const getCustomerProductListService = async (query: ProductListQuery) =>
   findProducts(query);
+
+export const updateProductService = async (
+  id: string,
+  payload: z.infer<typeof updateProductSchema>,
+  sellerId?: AuthenticatedUser["_id"],
+) => {
+  if (!sellerId) {
+    throw new AppError(
+      "Authentication required",
+      HTTP_STATUS_CODE.UNAUTHORIZED,
+    );
+  }
+
+  if (!mongoose.isValidObjectId(id)) {
+    throw new AppError("Invalid product ID", HTTP_STATUS_CODE.BAD_REQUEST);
+  }
+
+  if (Object.keys(payload).length === 0) {
+    throw new AppError(
+      "No valid fields provided for update",
+      HTTP_STATUS_CODE.BAD_REQUEST,
+    );
+  }
+
+  if (payload.category_id !== undefined) {
+    if (!mongoose.isValidObjectId(payload.category_id)) {
+      throw new AppError("Invalid category ID", HTTP_STATUS_CODE.BAD_REQUEST);
+    }
+
+    const categoryExists = await Category.exists({ _id: payload.category_id });
+    if (!categoryExists) {
+      throw new AppError("Category not found", HTTP_STATUS_CODE.NOT_FOUND);
+    }
+  }
+
+  const product = await Product.findOneAndUpdate(
+    { _id: id, seller_id: sellerId },
+    { $set: payload },
+    { returnDocument: "after", runValidators: true },
+  );
+  if (!product) {
+    throw new AppError("Product not found", HTTP_STATUS_CODE.NOT_FOUND);
+  }
+
+  return product;
+};
