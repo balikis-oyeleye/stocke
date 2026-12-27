@@ -4,7 +4,7 @@ import type {
   ValidatedRequestWithParams,
 } from "../../types/request";
 import { createProductSchema, updateProductSchema } from "./products.schema";
-import { createProductService } from "./product.service";
+import { createProductService, getProductByIdService } from "./product.service";
 import { responseHandler } from "../../helpers/response-handler";
 import { HTTP_STATUS_CODE } from "../../utils/http-status-code";
 
@@ -24,9 +24,19 @@ export const createProduct = async (
 };
 
 export const getProduct = async (
-  _req: Request<{ id: string }>,
-  _res: Response,
-) => {};
+  req: Request<{ id: string }>,
+  res: Response,
+) => {
+  const product = await getProductByIdService(req.params.id, req.user?._id);
+
+  return responseHandler(
+    res,
+    true,
+    HTTP_STATUS_CODE.OK,
+    "Product fetched successfully",
+    { data: product },
+  );
+};
 
 export const getProductList = async (_req: Request, _res: Response) => {};
 export const getCustomerProductList = async (
