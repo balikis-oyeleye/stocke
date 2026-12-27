@@ -153,3 +153,199 @@ describe("GET /api/v1/products/:id", () => {
     expect(missing.body.message).toBe("Product not found");
   });
 });
+
+describe("GET /api/v1/products", () => {
+  it("returns only the signed-in seller's products", async () => {
+    const { createdUser, accessToken } = await createAuthenticatedUser(seller);
+    const { createdUser: otherSeller } = await createAuthenticatedUser({
+      ...seller,
+      email: "other-seller@example.com",
+    });
+    const category = await Category.create({ name: "Stationery" });
+    const ownProducts = await Product.create([
+      { ...productPayload(category.id), name: "Notebook", seller_id: createdUser.id },
+      { ...productPayload(category.id), name: "Pencil", seller_id: createdUser.id },
+    ]);
+    await Product.create({
+      ...productPayload(category.id),
+      name: "Other seller's product",
+      seller_id: otherSeller.id,
+    });
+
+    const res = await request(app)
+      .get("/api/v1/products")
+      .set("Cookie", accessToken)
+      .expect(HTTP_STATUS_CODE.OK);
+
+    expect(res.body.data).toHaveLength(2);
+    expect(res.body.data.map((product: { _id: string }) => product._id)).toEqual(
+      expect.arrayContaining(ownProducts.map((product) => product.id)),
+    );
+  });
+
+  it("returns an empty list when a seller has no products", async () => {
+    const { accessToken } = await createAuthenticatedUser(seller);
+
+    const res = await request(app)
+      .get("/api/v1/products")
+      .set("Cookie", accessToken)
+      .expect(HTTP_STATUS_CODE.OK);
+
+    expect(res.body.data).toEqual([]);
+  });
+});
+
+describe("GET /api/v1/products/customer", () => {
+  it("returns products from all sellers to a customer", async () => {
+    const { createdUser } = await createAuthenticatedUser(seller);
+    const { createdUser: otherSeller } = await createAuthenticatedUser({
+      ...seller,
+      email: "other-seller@example.com",
+    });
+    const { accessToken } = await createAuthenticatedUser({
+      ...seller,
+      email: "customer@example.com",
+      role: "Customer",
+    });
+    const category = await Category.create({ name: "Stationery" });
+    const products = await Product.create([
+      { ...productPayload(category.id), name: "Notebook", seller_id: createdUser.id },
+      { ...productPayload(category.id), name: "Pencil", seller_id: otherSeller.id },
+    ]);
+
+    const res = await request(app)
+      .get("/api/v1/products/customer")
+      .set("Cookie", accessToken)
+      .expect(HTTP_STATUS_CODE.OK);
+
+    expect(res.body.data.map((product: { _id: string }) => product._id)).toEqual(
+      expect.arrayContaining(products.map((product) => product.id)),
+    );
+  });
+
+  it("returns an empty list and enforces customer access", async () => {
+    const { accessToken } = await createAuthenticatedUser({
+      ...seller,
+      role: "Customer",
+    });
+
+    const res = await request(app)
+      .get("/api/v1/products/customer")
+      .set("Cookie", accessToken)
+      .expect(HTTP_STATUS_CODE.OK);
+    expect(res.body.data).toEqual([]);
+
+    await request(app)
+      .get("/api/v1/products/customer")
+      .expect(HTTP_STATUS_CODE.UNAUTHORIZED);
+  });
+});
+
+describe("product list sorting and filtering", () => {
+  it("sorts seller products by name, price, and quantity", async () => {
+    const { createdUser, accessToken } = await createAuthenticatedUser(seller);
+    const category = await Category.create({ name: "Stationery" });
+    await Product.create([
+      { ...productPayload(category.id), name: "Pencil", price: "5.00", quantity: 8, seller_id: createdUser.id },
+      { ...productPayload(category.id), name: "Book", price: "20.00", quantity: 2, seller_id: createdUser.id },
+      { ...productPayload(category.id), name: "Ruler", price: "10.00", quantity: 5, seller_id: createdUser.id },
+    ]);
+
+    for (const [sort, sortOrder, expected] of [
+      ["name", "asc", ["Book", "Pencil", "Ruler"]],
+      ["price", "desc", ["Book", "Ruler", "Pencil"]],
+      ["quantity", "asc", ["Book", "Ruler", "Pencil"]],
+    ] as const) {
+      const res = await request(app)
+        .get("/api/v1/products")
+        .set("Cookie", accessToken)
+        .query({ sort, sortOrder })
+        .expect(HTTP_STATUS_CODE.OK);
+      expect(res.body.data.map((product: { name: string }) => product.name)).toEqual(expected);
+    }
+  });
+
+  it("filters customer products by category IDs and inclusive price bounds", async () => {
+    const { createdUser } = await createAuthenticatedUser(seller);
+    const { accessToken } = await createAuthenticatedUser({
+      ...seller,
+      email: "customer@example.com",
+      role: "Customer",
+    });
+    const [stationery, electronics] = await Category.create([
+      { name: "Stationery" },
+      { name: "Electronics" },
+    ]);
+    await Product.create([
+      { ...productPayload(stationery.id), name: "Pencil", price: "5.00", seller_id: createdUser.id },
+      { ...productPayload(stationery.id), name: "Book", price: "10.00", seller_id: createdUser.id },
+      { ...productPayload(electronics.id), name: "Cable", price: "20.00", seller_id: createdUser.id },
+    ]);
+
+    const singleCategory = await request(app)
+      .get("/api/v1/products/customer")
+      .set("Cookie", accessToken)
+      .query({ category: stationery.id, minPrice: "10.00", maxPrice: "20.00" })
+      .expect(HTTP_STATUS_CODE.OK);
+    expect(singleCategory.body.data.map((product: { name: string }) => product.name)).toEqual(["Book"]);
+
+    const multipleCategories = await request(app)
+      .get("/api/v1/products/customer")
+      .set("Cookie", accessToken)
+      .query({ category: [stationery.id, electronics.id], minPrice: "10.00", maxPrice: "20.00", sort: "price", sortOrder: "desc" })
+      .expect(HTTP_STATUS_CODE.OK);
+    expect(multipleCategories.body.data.map((product: { name: string }) => product.name)).toEqual(["Cable", "Book"]);
+  });
+
+  it("filters seller and customer lists by inclusive quantity bounds", async () => {
+    const { createdUser, accessToken: sellerToken } = await createAuthenticatedUser(seller);
+    const { accessToken: customerToken } = await createAuthenticatedUser({
+      ...seller,
+      email: "customer@example.com",
+      role: "Customer",
+    });
+    const category = await Category.create({ name: "Stationery" });
+    await Product.create([
+      { ...productPayload(category.id), name: "Empty", quantity: 0, seller_id: createdUser.id },
+      { ...productPayload(category.id), name: "Low", quantity: 3, seller_id: createdUser.id },
+      { ...productPayload(category.id), name: "High", quantity: 10, seller_id: createdUser.id },
+    ]);
+
+    const sellerResult = await request(app)
+      .get("/api/v1/products")
+      .set("Cookie", sellerToken)
+      .query({ minQuantity: "3", maxQuantity: "10", sort: "quantity" })
+      .expect(HTTP_STATUS_CODE.OK);
+    expect(sellerResult.body.data.map((product: { name: string }) => product.name)).toEqual(["Low", "High"]);
+
+    const customerResult = await request(app)
+      .get("/api/v1/products/customer")
+      .set("Cookie", customerToken)
+      .query({ minQuantity: "0", maxQuantity: "3", sort: "quantity" })
+      .expect(HTTP_STATUS_CODE.OK);
+    expect(customerResult.body.data.map((product: { name: string }) => product.name)).toEqual(["Empty", "Low"]);
+  });
+
+  it("rejects invalid list query parameters", async () => {
+    const { accessToken } = await createAuthenticatedUser(seller);
+
+    for (const query of [
+      { sort: "createdAt" },
+      { sort: "price", sortOrder: "up" },
+      { sortOrder: "desc" },
+      { category: "invalid" },
+      { minPrice: "not-a-price" },
+      { minQuantity: "abc" },
+      { maxQuantity: "" },
+      { minQuantity: "Infinity" },
+      { unknown: "value" },
+    ]) {
+      const res = await request(app)
+        .get("/api/v1/products")
+        .set("Cookie", accessToken)
+        .query(query)
+        .expect(HTTP_STATUS_CODE.BAD_REQUEST);
+      expect(res.body.success).toBe(false);
+    }
+  });
+});

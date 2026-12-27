@@ -11,11 +11,13 @@ import { protectedRoutes } from "../../middlewares/auth";
 import { authorizeUser } from "../../middlewares/authorize-permission";
 import {
   validateParamsSchema,
+  validateQuerySchema,
   validateRequestSchema,
 } from "../../middlewares/validate-request-schema";
 import {
   createProductSchema,
   productIdParamsSchema,
+  productListQuerySchema,
   updateProductSchema,
 } from "./products.schema";
 
@@ -32,12 +34,14 @@ productRouter.get(
   "/",
   protectedRoutes,
   authorizeUser("product:read"),
+  validateQuerySchema(productListQuerySchema),
   getProductList,
 );
 productRouter.get(
   "/customer",
   protectedRoutes,
   authorizeUser("product:customer-read"),
+  validateQuerySchema(productListQuerySchema),
   getCustomerProductList,
 );
 productRouter.get(

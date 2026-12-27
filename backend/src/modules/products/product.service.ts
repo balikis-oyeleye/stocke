@@ -4,8 +4,52 @@ import { Category } from "../categories/categories.model";
 import type { AuthenticatedUser } from "../../types/express";
 import { AppError } from "../../utils/error";
 import { HTTP_STATUS_CODE } from "../../utils/http-status-code";
-import { Product } from "./products.model";
-import type { createProductSchema } from "./products.schema";
+import { Product, type IProduct } from "./products.model";
+import type {
+  createProductSchema,
+  productListQuerySchema,
+} from "./products.schema";
+
+type ProductListQuery = z.infer<typeof productListQuerySchema>;
+
+const findProducts = (
+  query: ProductListQuery,
+  sellerId?: AuthenticatedUser["_id"],
+) => {
+  const filter: mongoose.QueryFilter<IProduct> = {
+    ...(sellerId && { seller_id: sellerId }),
+  };
+
+  if (query.category) {
+    filter.category_id = mongoose.trusted({ $in: query.category });
+  }
+
+  if (query.minPrice !== undefined || query.maxPrice !== undefined) {
+    filter.price = mongoose.trusted({
+      ...(query.minPrice !== undefined && {
+        $gte: mongoose.Types.Decimal128.fromString(query.minPrice),
+      }),
+      ...(query.maxPrice !== undefined && {
+        $lte: mongoose.Types.Decimal128.fromString(query.maxPrice),
+      }),
+    });
+  }
+
+  if (query.minQuantity !== undefined || query.maxQuantity !== undefined) {
+    filter.quantity = mongoose.trusted({
+      ...(query.minQuantity !== undefined && { $gte: query.minQuantity }),
+      ...(query.maxQuantity !== undefined && { $lte: query.maxQuantity }),
+    });
+  }
+
+  const direction = query.sortOrder === "desc" ? -1 : 1;
+
+  const sort: Record<string, 1 | -1> = query.sort
+    ? { [query.sort]: direction, _id: direction }
+    : { createdAt: -1, _id: -1 };
+
+  return Product.find(filter).sort(sort);
+};
 
 export const createProductService = async (
   payload: z.infer<typeof createProductSchema>,
@@ -53,3 +97,20 @@ export const getProductByIdService = async (
 
   return product;
 };
+
+export const getProductListService = async (
+  query: ProductListQuery,
+  sellerId?: AuthenticatedUser["_id"],
+) => {
+  if (!sellerId) {
+    throw new AppError(
+      "Authentication required",
+      HTTP_STATUS_CODE.UNAUTHORIZED,
+    );
+  }
+
+  return findProducts(query, sellerId);
+};
+
+export const getCustomerProductListService = async (query: ProductListQuery) =>
+  findProducts(query);

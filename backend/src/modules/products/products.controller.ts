@@ -2,9 +2,19 @@ import type { Request, Response } from "express";
 import type {
   ValidatedRequest,
   ValidatedRequestWithParams,
+  ValidatedQueryRequest,
 } from "../../types/request";
-import { createProductSchema, updateProductSchema } from "./products.schema";
-import { createProductService, getProductByIdService } from "./product.service";
+import {
+  createProductSchema,
+  productListQuerySchema,
+  updateProductSchema,
+} from "./products.schema";
+import {
+  createProductService,
+  getCustomerProductListService,
+  getProductByIdService,
+  getProductListService,
+} from "./product.service";
 import { responseHandler } from "../../helpers/response-handler";
 import { HTTP_STATUS_CODE } from "../../utils/http-status-code";
 
@@ -38,11 +48,36 @@ export const getProduct = async (
   );
 };
 
-export const getProductList = async (_req: Request, _res: Response) => {};
+export const getProductList = async (
+  req: ValidatedQueryRequest<typeof productListQuerySchema>,
+  res: Response,
+) => {
+  const products = await getProductListService(req.query, req.user?._id);
+
+  return responseHandler(
+    res,
+    true,
+    HTTP_STATUS_CODE.OK,
+    "Products fetched successfully",
+    { data: products },
+  );
+};
+
 export const getCustomerProductList = async (
-  _req: Request,
-  _res: Response,
-) => {};
+  req: ValidatedQueryRequest<typeof productListQuerySchema>,
+  res: Response,
+) => {
+  const products = await getCustomerProductListService(req.query);
+
+  return responseHandler(
+    res,
+    true,
+    HTTP_STATUS_CODE.OK,
+    "Products fetched successfully",
+    { data: products },
+  );
+};
+
 export const updateProduct = async (
   _req: ValidatedRequestWithParams<{ id: string }, typeof updateProductSchema>,
   _res: Response,
