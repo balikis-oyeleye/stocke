@@ -29,13 +29,6 @@ productRouter.post(
   createProduct,
 );
 productRouter.get(
-  "/:id",
-  protectedRoutes,
-  authorizeUser("product:read"),
-  validateParamsSchema(productIdParamsSchema),
-  getProduct,
-);
-productRouter.get(
   "/",
   protectedRoutes,
   authorizeUser("product:read"),
@@ -46,6 +39,13 @@ productRouter.get(
   protectedRoutes,
   authorizeUser("product:customer-read"),
   getCustomerProductList,
+);
+productRouter.get(
+  "/:id",
+  protectedRoutes,
+  authorizeUser("product:read"),
+  validateParamsSchema(productIdParamsSchema),
+  getProduct,
 );
 productRouter.patch(
   "/:id",
