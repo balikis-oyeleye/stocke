@@ -1,6 +1,6 @@
 import mongoose, { InferSchemaType, HydratedDocument } from "mongoose";
 
-export const categoriesSchema = new mongoose.Schema(
+const categoriesSchema = new mongoose.Schema(
   {
     name: {
       type: String,
