@@ -5,6 +5,7 @@ const productsSchema = new mongoose.Schema(
     name: {
       type: String,
       trim: true,
+      required: true,
     },
     description: {
       type: String,
@@ -16,15 +17,19 @@ const productsSchema = new mongoose.Schema(
     },
     price: {
       type: mongoose.Schema.Types.Decimal128,
+      required: true,
     },
     quantity: {
       type: Number,
+      required: true,
     },
     category_id: {
       type: mongoose.Schema.Types.ObjectId,
+      required: true,
     },
     seller_id: {
       type: mongoose.Schema.Types.ObjectId,
+      required: true,
     },
   },
   {
