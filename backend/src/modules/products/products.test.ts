@@ -117,9 +117,6 @@ describe("POST /api/v1/products", () => {
     for (const [field, value] of [
       ["name", "   "],
       ["description", "   "],
-      ["image", "notebook.png"],
-      ["image", "ftp://example.com/notebook.png"],
-      ["image", "https://example.com/notebook.png"],
       ["price", "-0.01"],
       ["price", -1],
       ["price", 12.5],
@@ -543,7 +540,6 @@ describe("PATCH /api/v1/products/:id", () => {
     for (const [field, value] of [
       ["name", "   "],
       ["description", ""],
-      ["image", "not-a-url"],
       ["price", "-1"],
       ["price", 12.5],
       ["quantity", 1.5],

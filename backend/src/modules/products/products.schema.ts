@@ -68,7 +68,6 @@ const quantitySchema = z
 export const createProductSchema = z.object({
   name: z.string().trim().min(1, "Name cannot be empty"),
   description: z.string().trim().min(1, "Description cannot be empty"),
-  image: z.never().optional(),
   price: decimalPriceSchema,
   quantity: quantitySchema,
   category_id: z.string().trim(),
