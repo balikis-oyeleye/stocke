@@ -15,6 +15,10 @@ const productsSchema = new mongoose.Schema(
       type: String,
       trim: true,
     },
+    image_public_id: {
+      type: String,
+      select: false,
+    },
     price: {
       type: mongoose.Schema.Types.Decimal128,
       required: true,
@@ -36,6 +40,16 @@ const productsSchema = new mongoose.Schema(
     timestamps: true,
   },
 );
+
+productsSchema.set("toJSON", {
+  transform: (_document, product) => {
+    const { image_public_id: _imagePublicId, ...publicProduct } = product;
+    return {
+      ...publicProduct,
+      ...(product.price != null && { price: product.price.toString() }),
+    };
+  },
+});
 
 export const Product = mongoose.model("Product", productsSchema);
 

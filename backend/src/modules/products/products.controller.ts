@@ -15,6 +15,7 @@ import {
   getProductByIdService,
   getProductListService,
   updateProductService,
+  getCustomerProductByIdService,
 } from "./product.service";
 import { responseHandler } from "../../helpers/response-handler";
 import { HTTP_STATUS_CODE } from "../../utils/http-status-code";
@@ -23,7 +24,7 @@ export const createProduct = async (
   req: ValidatedRequest<typeof createProductSchema>,
   res: Response,
 ) => {
-  const product = await createProductService(req.body, req.user?._id);
+  const product = await createProductService(req.body, req.user?._id, req.file);
 
   return responseHandler(
     res,
@@ -39,6 +40,21 @@ export const getProduct = async (
   res: Response,
 ) => {
   const product = await getProductByIdService(req.params.id, req.user?._id);
+
+  return responseHandler(
+    res,
+    true,
+    HTTP_STATUS_CODE.OK,
+    "Product fetched successfully",
+    { data: product },
+  );
+};
+
+export const getCustomerProduct = async (
+  req: Request<{ id: string }>,
+  res: Response,
+) => {
+  const product = await getCustomerProductByIdService(req.params.id);
 
   return responseHandler(
     res,
@@ -87,6 +103,7 @@ export const updateProduct = async (
     req.params.id,
     req.body,
     req.user?._id,
+    req.file,
   );
 
   return responseHandler(

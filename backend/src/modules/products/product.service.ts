@@ -4,6 +4,7 @@ import { Category } from "../categories/categories.model";
 import type { AuthenticatedUser } from "../../types/express";
 import { AppError } from "../../utils/error";
 import { HTTP_STATUS_CODE } from "../../utils/http-status-code";
+import { deleteImage, uploadImage } from "../../service/image-upload";
 import { Product, type IProduct } from "./products.model";
 import type {
   createProductSchema,
@@ -55,6 +56,7 @@ const findProducts = (
 export const createProductService = async (
   payload: z.infer<typeof createProductSchema>,
   sellerId?: AuthenticatedUser["_id"],
+  image?: Express.Multer.File,
 ) => {
   if (!sellerId) {
     throw new AppError(
@@ -73,7 +75,26 @@ export const createProductService = async (
     throw new AppError("Category not found", HTTP_STATUS_CODE.NOT_FOUND);
   }
 
-  return Product.create({ ...payload, seller_id: sellerId });
+  const uploadedImage = image ? await uploadImage(image) : null;
+  try {
+    return await Product.create({
+      ...payload,
+      seller_id: sellerId,
+      ...(uploadedImage && {
+        image: uploadedImage.url,
+        image_public_id: uploadedImage.publicId,
+      }),
+    });
+  } catch (error) {
+    if (uploadedImage) {
+      try {
+        await deleteImage(uploadedImage.publicId);
+      } catch (cleanupError) {
+        console.error("Failed to remove unsaved product image", cleanupError);
+      }
+    }
+    throw error;
+  }
 };
 
 export const getProductByIdService = async (
@@ -92,6 +113,18 @@ export const getProductByIdService = async (
   }
 
   const product = await Product.findOne({ _id: id, seller_id: sellerId });
+  if (!product) {
+    throw new AppError("Product not found", HTTP_STATUS_CODE.NOT_FOUND);
+  }
+
+  return product;
+};
+export const getCustomerProductByIdService = async (id: string) => {
+  if (!mongoose.isValidObjectId(id)) {
+    throw new AppError("Invalid product ID", HTTP_STATUS_CODE.BAD_REQUEST);
+  }
+
+  const product = await Product.findOne({ _id: id });
   if (!product) {
     throw new AppError("Product not found", HTTP_STATUS_CODE.NOT_FOUND);
   }
@@ -120,6 +153,7 @@ export const updateProductService = async (
   id: string,
   payload: z.infer<typeof updateProductSchema>,
   sellerId?: AuthenticatedUser["_id"],
+  image?: Express.Multer.File,
 ) => {
   if (!sellerId) {
     throw new AppError(
@@ -132,7 +166,7 @@ export const updateProductService = async (
     throw new AppError("Invalid product ID", HTTP_STATUS_CODE.BAD_REQUEST);
   }
 
-  if (Object.keys(payload).length === 0) {
+  if (Object.keys(payload).length === 0 && !image) {
     throw new AppError(
       "No valid fields provided for update",
       HTTP_STATUS_CODE.BAD_REQUEST,
@@ -150,13 +184,51 @@ export const updateProductService = async (
     }
   }
 
-  const product = await Product.findOneAndUpdate(
-    { _id: id, seller_id: sellerId },
-    { $set: payload },
-    { returnDocument: "after", runValidators: true },
-  );
-  if (!product) {
+  const currentProduct = image
+    ? await Product.findOne({ _id: id, seller_id: sellerId }).select(
+        "+image_public_id",
+      )
+    : null;
+  if (image && !currentProduct) {
     throw new AppError("Product not found", HTTP_STATUS_CODE.NOT_FOUND);
+  }
+
+  const uploadedImage = image ? await uploadImage(image) : null;
+  let product;
+  try {
+    product = await Product.findOneAndUpdate(
+      { _id: id, seller_id: sellerId },
+      {
+        $set: {
+          ...payload,
+          ...(uploadedImage && {
+            image: uploadedImage.url,
+            image_public_id: uploadedImage.publicId,
+          }),
+        },
+      },
+      { returnDocument: "after", runValidators: true },
+    );
+    if (!product) {
+      throw new AppError("Product not found", HTTP_STATUS_CODE.NOT_FOUND);
+    }
+  } catch (error) {
+    if (uploadedImage) {
+      try {
+        await deleteImage(uploadedImage.publicId);
+      } catch (cleanupError) {
+        console.error("Failed to remove unsaved product image", cleanupError);
+      }
+    }
+    throw error;
+  }
+
+  if (currentProduct?.image_public_id) {
+    try {
+      await deleteImage(currentProduct.image_public_id);
+    } catch (error) {
+      console.error("Failed to remove previous product image", error);
+    }
   }
 
   return product;

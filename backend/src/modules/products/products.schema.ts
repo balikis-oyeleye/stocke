@@ -25,12 +25,16 @@ const categoryIdSchema = z
 
 const quantityBoundSchema = z.string().trim().min(1).transform(Number).pipe(z.number());
 
+const quantitySchema = z
+  .union([z.number(), z.string().trim().regex(/^\d+$/).transform(Number)])
+  .pipe(z.number().int().nonnegative());
+
 export const createProductSchema = z.object({
   name: z.string().trim().min(1, "Name cannot be empty"),
   description: z.string().trim().min(1, "Description cannot be empty"),
-  image: z.string().trim().pipe(z.url({ protocol: /^https?$/ })).optional(),
-  price: z.union([decimalPriceSchema, z.number().nonnegative()]),
-  quantity: z.number().int().nonnegative(),
+  image: z.never().optional(),
+  price: decimalPriceSchema,
+  quantity: quantitySchema,
   category_id: z.string().trim(),
 });
 

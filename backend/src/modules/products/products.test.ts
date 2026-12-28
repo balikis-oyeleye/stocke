@@ -5,6 +5,53 @@ import { createAuthenticatedUser } from "../../helpers/test";
 import { HTTP_STATUS_CODE } from "../../utils/http-status-code";
 import { Category } from "../categories/categories.model";
 import { Product } from "./products.model";
+import { cloudinary } from "../../configs/cloudinary";
+
+const uploadState = vi.hoisted(() => ({ fail: false, nextId: 0 }));
+const png = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9ZlJcAAAAASUVORK5CYII=",
+  "base64",
+);
+
+vi.mock("../../configs/cloudinary", async () => {
+  const { PassThrough } = await import("node:stream");
+  return {
+    cloudinary: {
+      uploader: {
+        destroy: vi.fn().mockResolvedValue({ result: "ok" }),
+        upload_stream: vi.fn(
+          (
+            _options: unknown,
+            callback: (
+              error: Error | null,
+              response?: { secure_url: string; public_id: string },
+            ) => void,
+          ) => {
+            const stream = new PassThrough();
+            stream.resume();
+            stream.on("finish", () => {
+              if (uploadState.fail) {
+                callback(new Error("Cloudinary unavailable"));
+                return;
+              }
+              const publicId = `uploads/product-${++uploadState.nextId}`;
+              callback(null, {
+                secure_url: `https://res.cloudinary.com/test/image/upload/${publicId}.png`,
+                public_id: publicId,
+              });
+            });
+            return stream;
+          },
+        ),
+      },
+    },
+  };
+});
+
+beforeEach(() => {
+  uploadState.fail = false;
+  uploadState.nextId = 0;
+});
 
 const seller = {
   first_name: "Jane",
@@ -16,7 +63,6 @@ const seller = {
 const productPayload = (categoryId: string) => ({
   name: "  Notebook  ",
   description: "Lined notebook",
-  image: "https://example.com/notebook.png",
   price: "12.50",
   quantity: 3,
   category_id: categoryId,
@@ -40,16 +86,18 @@ describe("POST /api/v1/products", () => {
       category_id: category.id,
       seller_id: createdUser.id,
     });
-    expect(res.body.data.price).toEqual({ $numberDecimal: "12.50" });
+    expect(res.body.data.price).toBe("12.50");
 
     const product = await Product.findById(res.body.data._id);
     expect(product?.seller_id?.toString()).toBe(createdUser.id);
+    expect(product?.price).toBeInstanceOf(Types.Decimal128);
+    expect(product?.price?.toString()).toBe("12.50");
   });
 
   it("accepts zero price and quantity without an image", async () => {
     const { accessToken } = await createAuthenticatedUser(seller);
     const category = await Category.create({ name: "Stationery" });
-    const { image: _image, ...payload } = productPayload(category.id);
+    const payload = productPayload(category.id);
 
     const res = await request(app)
       .post("/api/v1/products")
@@ -58,7 +106,7 @@ describe("POST /api/v1/products", () => {
       .expect(HTTP_STATUS_CODE.CREATED);
 
     expect(res.body.data.image).toBeUndefined();
-    expect(res.body.data.price).toEqual({ $numberDecimal: "0" });
+    expect(res.body.data.price).toBe("0");
     expect(res.body.data.quantity).toBe(0);
   });
 
@@ -71,8 +119,10 @@ describe("POST /api/v1/products", () => {
       ["description", "   "],
       ["image", "notebook.png"],
       ["image", "ftp://example.com/notebook.png"],
+      ["image", "https://example.com/notebook.png"],
       ["price", "-0.01"],
       ["price", -1],
+      ["price", 12.5],
       ["quantity", -1],
       ["quantity", 1.5],
     ] as const) {
@@ -160,6 +210,7 @@ describe("GET /api/v1/products/:id", () => {
       category_id: category.id,
       seller_id: createdUser.id,
     });
+    expect(res.body.data.price).toBe("12.50");
   });
 
   it("does not expose another seller's product", async () => {
@@ -223,6 +274,10 @@ describe("GET /api/v1/products", () => {
       .expect(HTTP_STATUS_CODE.OK);
 
     expect(res.body.data).toHaveLength(2);
+    expect(res.body.data.map((product: { price: string }) => product.price)).toEqual([
+      "12.50",
+      "12.50",
+    ]);
     expect(res.body.data.map((product: { _id: string }) => product._id)).toEqual(
       expect.arrayContaining(ownProducts.map((product) => product.id)),
     );
@@ -266,6 +321,10 @@ describe("GET /api/v1/products/customer", () => {
     expect(res.body.data.map((product: { _id: string }) => product._id)).toEqual(
       expect.arrayContaining(products.map((product) => product.id)),
     );
+    expect(res.body.data.map((product: { price: string }) => product.price)).toEqual([
+      "12.50",
+      "12.50",
+    ]);
   });
 
   it("returns an empty list and enforces customer access", async () => {
@@ -428,7 +487,7 @@ describe("PATCH /api/v1/products/:id", () => {
       seller_id: createdUser.id,
       description: "Lined notebook",
     });
-    expect(res.body.data.price).toEqual({ $numberDecimal: "25.75" });
+    expect(res.body.data.price).toBe("25.75");
 
     const saved = await Product.findById(product.id);
     expect(saved?.seller_id?.toString()).toBe(createdUser.id);
@@ -448,6 +507,7 @@ describe("PATCH /api/v1/products/:id", () => {
       ["description", ""],
       ["image", "not-a-url"],
       ["price", "-1"],
+      ["price", 12.5],
       ["quantity", 1.5],
     ] as const) {
       const res = await request(app)
@@ -528,5 +588,204 @@ describe("PATCH /api/v1/products/:id", () => {
       .expect(HTTP_STATUS_CODE.NOT_FOUND);
     expect(missing.body.message).toBe("Category not found");
     expect((await Product.findById(product.id))?.category_id?.toString()).toBe(category.id);
+  });
+});
+
+describe("product image uploads", () => {
+  it("does not upload files from unauthorized sellers", async () => {
+    const { createdUser } = await createAuthenticatedUser(seller);
+    const { accessToken: otherSellerToken } = await createAuthenticatedUser({
+      ...seller,
+      email: "other-seller@example.com",
+    });
+    const category = await Category.create({ name: "Stationery" });
+    const product = await Product.create({
+      ...productPayload(category.id),
+      seller_id: createdUser.id,
+    });
+
+    await request(app)
+      .patch(`/api/v1/products/${product.id}`)
+      .set("Cookie", otherSellerToken)
+      .attach("image", png, { filename: "product.png", contentType: "image/png" })
+      .expect(HTTP_STATUS_CODE.NOT_FOUND);
+
+    expect(cloudinary.uploader.upload_stream).not.toHaveBeenCalled();
+    expect((await Product.findById(product.id))?.image).toBeUndefined();
+  });
+
+  it("uploads one image on creation and keeps its public ID private", async () => {
+    const { createdUser, accessToken } = await createAuthenticatedUser(seller);
+    const category = await Category.create({ name: "Stationery" });
+
+    const res = await request(app)
+      .post("/api/v1/products")
+      .set("Cookie", accessToken)
+      .field("name", "  Notebook  ")
+      .field("description", "Lined notebook")
+      .field("price", "12.50")
+      .field("quantity", "3")
+      .field("category_id", category.id)
+      .attach("image", png, { filename: "product.png", contentType: "image/png" })
+      .expect(HTTP_STATUS_CODE.CREATED);
+
+    expect(res.body.data).toMatchObject({
+      name: "Notebook",
+      price: "12.50",
+      quantity: 3,
+      seller_id: createdUser.id,
+      image: "https://res.cloudinary.com/test/image/upload/uploads/product-1.png",
+    });
+    expect(res.body.data).not.toHaveProperty("image_public_id");
+    expect(
+      await Product.findById(res.body.data._id).select("+image_public_id"),
+    ).toMatchObject({
+      image: res.body.data.image,
+      image_public_id: "uploads/product-1",
+    });
+    expect(cloudinary.uploader.upload_stream).toHaveBeenCalledTimes(1);
+  });
+
+  it("validates multipart fields before uploading", async () => {
+    const { accessToken } = await createAuthenticatedUser(seller);
+    const category = await Category.create({ name: "Stationery" });
+
+    await request(app)
+      .post("/api/v1/products")
+      .set("Cookie", accessToken)
+      .field("name", "  ")
+      .field("description", "Lined notebook")
+      .field("price", "12.50")
+      .field("quantity", "3")
+      .field("category_id", category.id)
+      .attach("image", png, { filename: "product.png", contentType: "image/png" })
+      .expect(HTTP_STATUS_CODE.BAD_REQUEST);
+
+    expect(cloudinary.uploader.upload_stream).not.toHaveBeenCalled();
+  });
+
+  it("rejects invalid image bytes without saving a product", async () => {
+    const { accessToken } = await createAuthenticatedUser(seller);
+    const category = await Category.create({ name: "Stationery" });
+
+    const res = await request(app)
+      .post("/api/v1/products")
+      .set("Cookie", accessToken)
+      .field("name", "Notebook")
+      .field("description", "Lined notebook")
+      .field("price", "12.50")
+      .field("quantity", "3")
+      .field("category_id", category.id)
+      .attach("image", Buffer.from("not an image"), {
+        filename: "product.png",
+        contentType: "image/png",
+      })
+      .expect(HTTP_STATUS_CODE.BAD_REQUEST);
+
+    expect(res.body.message).toBe("Invalid image file");
+    expect(await Product.countDocuments()).toBe(0);
+    expect(cloudinary.uploader.upload_stream).not.toHaveBeenCalled();
+  });
+
+  it("cleans up an uploaded image if product creation fails", async () => {
+    const { accessToken } = await createAuthenticatedUser(seller);
+    const category = await Category.create({ name: "Stationery" });
+    const create = vi.spyOn(Product, "create").mockRejectedValueOnce(new Error("Database failed"));
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    try {
+      await request(app)
+        .post("/api/v1/products")
+        .set("Cookie", accessToken)
+        .field("name", "Notebook")
+        .field("description", "Lined notebook")
+        .field("price", "12.50")
+        .field("quantity", "3")
+        .field("category_id", category.id)
+        .attach("image", png, { filename: "product.png", contentType: "image/png" })
+        .expect(HTTP_STATUS_CODE.INTERNAL_SERVER_ERROR);
+
+      expect(cloudinary.uploader.destroy).toHaveBeenCalledWith("uploads/product-1");
+    } finally {
+      create.mockRestore();
+      log.mockRestore();
+    }
+  });
+
+  it("replaces an image without other field changes and deletes the old asset", async () => {
+    const { createdUser, accessToken } = await createAuthenticatedUser(seller);
+    const category = await Category.create({ name: "Stationery" });
+    const product = await Product.create({
+      ...productPayload(category.id),
+      seller_id: createdUser.id,
+      image: "https://res.cloudinary.com/test/old.png",
+      image_public_id: "uploads/old",
+    });
+
+    const res = await request(app)
+      .patch(`/api/v1/products/${product.id}`)
+      .set("Cookie", accessToken)
+      .attach("image", png, { filename: "product.png", contentType: "image/png" })
+      .expect(HTTP_STATUS_CODE.OK);
+
+    expect(res.body.data.image).toContain("product-1.png");
+    expect(res.body.data).not.toHaveProperty("image_public_id");
+    expect(
+      await Product.findById(product.id).select("+image_public_id"),
+    ).toMatchObject({
+      image: res.body.data.image,
+      image_public_id: "uploads/product-1",
+    });
+    expect(cloudinary.uploader.destroy).toHaveBeenCalledWith("uploads/old");
+  });
+
+  it("preserves the old image if the upload fails", async () => {
+    const { createdUser, accessToken } = await createAuthenticatedUser(seller);
+    const category = await Category.create({ name: "Stationery" });
+    const product = await Product.create({
+      ...productPayload(category.id),
+      seller_id: createdUser.id,
+      image: "https://res.cloudinary.com/test/old.png",
+      image_public_id: "uploads/old",
+    });
+    uploadState.fail = true;
+
+    const res = await request(app)
+      .patch(`/api/v1/products/${product.id}`)
+      .set("Cookie", accessToken)
+      .attach("image", png, { filename: "product.png", contentType: "image/png" })
+      .expect(HTTP_STATUS_CODE.SERVICE_UNAVAILABLE);
+
+    expect(res.body.message).toBe("Unable to upload image");
+    expect((await Product.findById(product.id))?.image).toBe("https://res.cloudinary.com/test/old.png");
+    expect(cloudinary.uploader.destroy).not.toHaveBeenCalled();
+  });
+
+  it("removes the new asset if the database update fails", async () => {
+    const { createdUser, accessToken } = await createAuthenticatedUser(seller);
+    const category = await Category.create({ name: "Stationery" });
+    const product = await Product.create({
+      ...productPayload(category.id),
+      seller_id: createdUser.id,
+      image: "https://res.cloudinary.com/test/old.png",
+      image_public_id: "uploads/old",
+    });
+    const update = vi.spyOn(Product, "findOneAndUpdate").mockRejectedValueOnce(new Error("Database failed"));
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    try {
+      await request(app)
+        .patch(`/api/v1/products/${product.id}`)
+        .set("Cookie", accessToken)
+        .attach("image", png, { filename: "product.png", contentType: "image/png" })
+        .expect(HTTP_STATUS_CODE.INTERNAL_SERVER_ERROR);
+
+      expect((await Product.findById(product.id))?.image).toBe("https://res.cloudinary.com/test/old.png");
+      expect(cloudinary.uploader.destroy).toHaveBeenCalledWith("uploads/product-1");
+      expect(cloudinary.uploader.destroy).not.toHaveBeenCalledWith("uploads/old");
+    } finally {
+      update.mockRestore();
+      log.mockRestore();
+    }
   });
 });

@@ -2,6 +2,7 @@ import express from "express";
 import {
   createProduct,
   deleteProduct,
+  getCustomerProduct,
   getCustomerProductList,
   getProduct,
   getProductList,
@@ -9,6 +10,7 @@ import {
 } from "./products.controller";
 import { protectedRoutes } from "../../middlewares/auth";
 import { authorizeUser } from "../../middlewares/authorize-permission";
+import { upload } from "../../middlewares/multer";
 import {
   validateParamsSchema,
   validateQuerySchema,
@@ -27,6 +29,7 @@ productRouter.post(
   "/",
   protectedRoutes,
   authorizeUser("product:create"),
+  upload.single("image"),
   validateRequestSchema(createProductSchema),
   createProduct,
 );
@@ -45,6 +48,12 @@ productRouter.get(
   getCustomerProductList,
 );
 productRouter.get(
+  "/customer/:id",
+  protectedRoutes,
+  authorizeUser("product:customer-read"),
+  getCustomerProduct,
+);
+productRouter.get(
   "/:id",
   protectedRoutes,
   authorizeUser("product:read"),
@@ -55,6 +64,7 @@ productRouter.patch(
   "/:id",
   protectedRoutes,
   authorizeUser("product:update"),
+  upload.single("image"),
   validateParamsSchema(productIdParamsSchema),
   validateRequestSchema(updateProductSchema),
   updateProduct,
