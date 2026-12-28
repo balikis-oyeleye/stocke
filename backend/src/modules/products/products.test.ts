@@ -16,7 +16,7 @@ const seller = {
 const productPayload = (categoryId: string) => ({
   name: "  Notebook  ",
   description: "Lined notebook",
-  image: "notebook.png",
+  image: "https://example.com/notebook.png",
   price: "12.50",
   quantity: 3,
   category_id: categoryId,
@@ -44,6 +44,51 @@ describe("POST /api/v1/products", () => {
 
     const product = await Product.findById(res.body.data._id);
     expect(product?.seller_id?.toString()).toBe(createdUser.id);
+  });
+
+  it("accepts zero price and quantity without an image", async () => {
+    const { accessToken } = await createAuthenticatedUser(seller);
+    const category = await Category.create({ name: "Stationery" });
+    const { image: _image, ...payload } = productPayload(category.id);
+
+    const res = await request(app)
+      .post("/api/v1/products")
+      .set("Cookie", accessToken)
+      .send({ ...payload, price: "0", quantity: 0 })
+      .expect(HTTP_STATUS_CODE.CREATED);
+
+    expect(res.body.data.image).toBeUndefined();
+    expect(res.body.data.price).toEqual({ $numberDecimal: "0" });
+    expect(res.body.data.quantity).toBe(0);
+  });
+
+  it("rejects invalid product fields", async () => {
+    const { accessToken } = await createAuthenticatedUser(seller);
+    const category = await Category.create({ name: "Stationery" });
+
+    for (const [field, value] of [
+      ["name", "   "],
+      ["description", "   "],
+      ["image", "notebook.png"],
+      ["image", "ftp://example.com/notebook.png"],
+      ["price", "-0.01"],
+      ["price", -1],
+      ["quantity", -1],
+      ["quantity", 1.5],
+    ] as const) {
+      const res = await request(app)
+        .post("/api/v1/products")
+        .set("Cookie", accessToken)
+        .send({ ...productPayload(category.id), [field]: value })
+        .expect(HTTP_STATUS_CODE.BAD_REQUEST);
+
+      expect(res.body.errors.fieldErrors).toHaveProperty(
+        field,
+        expect.arrayContaining([expect.any(String)]),
+      );
+    }
+
+    expect(await Product.countDocuments()).toBe(0);
   });
 
   it("rejects a category that does not exist", async () => {
@@ -388,6 +433,36 @@ describe("PATCH /api/v1/products/:id", () => {
     const saved = await Product.findById(product.id);
     expect(saved?.seller_id?.toString()).toBe(createdUser.id);
     expect(saved?.category_id?.toString()).toBe(newCategory.id);
+  });
+
+  it("applies the same field rules to partial updates", async () => {
+    const { createdUser, accessToken } = await createAuthenticatedUser(seller);
+    const category = await Category.create({ name: "Stationery" });
+    const product = await Product.create({
+      ...productPayload(category.id),
+      seller_id: createdUser.id,
+    });
+
+    for (const [field, value] of [
+      ["name", "   "],
+      ["description", ""],
+      ["image", "not-a-url"],
+      ["price", "-1"],
+      ["quantity", 1.5],
+    ] as const) {
+      const res = await request(app)
+        .patch(`/api/v1/products/${product.id}`)
+        .set("Cookie", accessToken)
+        .send({ [field]: value })
+        .expect(HTTP_STATUS_CODE.BAD_REQUEST);
+
+      expect(res.body.errors.fieldErrors).toHaveProperty(
+        field,
+        expect.arrayContaining([expect.any(String)]),
+      );
+    }
+
+    expect((await Product.findById(product.id))?.name).toBe("Notebook");
   });
 
   it("does not update another seller's product", async () => {

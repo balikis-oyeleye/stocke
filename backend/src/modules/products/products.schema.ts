@@ -8,11 +8,16 @@ const decimalPriceSchema = z
   .refine((value) => {
     try {
       const decimal = Types.Decimal128.fromString(value);
-      return !["Infinity", "-Infinity", "NaN"].includes(decimal.toString());
+      const decimalText = decimal.toString();
+      if (["Infinity", "-Infinity", "NaN"].includes(decimalText)) return false;
+      if (!decimalText.startsWith("-")) return true;
+
+      const coefficient = decimalText.slice(1).toLowerCase().split("e")[0];
+      return !Array.from(coefficient).some((digit) => digit >= "1" && digit <= "9");
     } catch {
       return false;
     }
-  }, "Invalid price");
+  }, "Price must be non-negative");
 
 const categoryIdSchema = z
   .string()
@@ -21,11 +26,11 @@ const categoryIdSchema = z
 const quantityBoundSchema = z.string().trim().min(1).transform(Number).pipe(z.number());
 
 export const createProductSchema = z.object({
-  name: z.string().trim(),
-  description: z.string().trim(),
-  image: z.string().trim(),
-  price: z.union([decimalPriceSchema, z.number()]),
-  quantity: z.number(),
+  name: z.string().trim().min(1, "Name cannot be empty"),
+  description: z.string().trim().min(1, "Description cannot be empty"),
+  image: z.string().trim().pipe(z.url({ protocol: /^https?$/ })).optional(),
+  price: z.union([decimalPriceSchema, z.number().nonnegative()]),
+  quantity: z.number().int().nonnegative(),
   category_id: z.string().trim(),
 });
 
