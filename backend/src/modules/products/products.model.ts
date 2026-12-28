@@ -27,6 +27,10 @@ const productsSchema = new mongoose.Schema(
       type: Number,
       required: true,
       min: [0, "Quantity cannot be negative"],
+      validate: {
+        validator: Number.isInteger,
+        message: "Quantity must be an integer",
+      },
     },
     category_id: {
       type: mongoose.Schema.Types.ObjectId,

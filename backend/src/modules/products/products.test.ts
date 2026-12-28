@@ -68,6 +68,28 @@ const productPayload = (categoryId: string) => ({
   category_id: categoryId,
 });
 
+describe("product model quantity validation", () => {
+  it("rejects fractional quantities on direct creation and validated updates", async () => {
+    const { createdUser } = await createAuthenticatedUser(seller);
+    const category = await Category.create({ name: "Stationery" });
+    const payload = { ...productPayload(category.id), seller_id: createdUser.id };
+
+    await expect(Product.create({ ...payload, quantity: 2.5 })).rejects.toThrow(
+      "Quantity must be an integer",
+    );
+
+    const product = await Product.create(payload);
+    await expect(
+      Product.findByIdAndUpdate(
+        product.id,
+        { $set: { quantity: 2.5 } },
+        { runValidators: true },
+      ),
+    ).rejects.toThrow("Quantity must be an integer");
+    expect((await Product.findById(product.id))?.quantity).toBe(3);
+  });
+});
+
 describe("POST /api/v1/products", () => {
   it("creates a product owned by the authenticated seller", async () => {
     const { createdUser, accessToken } = await createAuthenticatedUser(seller);
@@ -412,6 +434,41 @@ describe("GET /api/v1/products/customer", () => {
 });
 
 describe("product list sorting and filtering", () => {
+  it("searches seller and customer products by literal, case-insensitive name", async () => {
+    const { createdUser, accessToken: sellerToken } = await createAuthenticatedUser(seller);
+    const { createdUser: otherSeller } = await createAuthenticatedUser({
+      ...seller,
+      email: "other-seller@example.com",
+    });
+    const { accessToken: customerToken } = await createAuthenticatedUser({
+      ...seller,
+      email: "customer@example.com",
+      role: "Customer",
+    });
+    const category = await Category.create({ name: "Stationery" });
+    await Product.create([
+      { ...productPayload(category.id), name: "A.B Notebook", seller_id: createdUser.id },
+      { ...productPayload(category.id), name: "A.B Binder", seller_id: otherSeller.id },
+      { ...productPayload(category.id), name: "AxB Pen", seller_id: createdUser.id },
+    ]);
+
+    const sellerResult = await request(app)
+      .get("/api/v1/products")
+      .set("Cookie", sellerToken)
+      .query({ search: "  a.b  " })
+      .expect(HTTP_STATUS_CODE.OK);
+    expect(sellerResult.body.data.map((product: { name: string }) => product.name)).toEqual(["A.B Notebook"]);
+    expect(sellerResult.body.pagination.total).toBe(1);
+
+    const customerResult = await request(app)
+      .get("/api/v1/products/customer")
+      .set("Cookie", customerToken)
+      .query({ search: "  A.B  ", sort: "name", limit: "1", page: "2" })
+      .expect(HTTP_STATUS_CODE.OK);
+    expect(customerResult.body.data.map((product: { name: string }) => product.name)).toEqual(["A.B Notebook"]);
+    expect(customerResult.body.pagination).toEqual({ page: 2, limit: 1, total: 2, totalPages: 2 });
+  });
+
   it("sorts seller products by name, price, and quantity", async () => {
     const { createdUser, accessToken } = await createAuthenticatedUser(seller);
     const category = await Category.create({ name: "Stationery" });
@@ -503,6 +560,8 @@ describe("product list sorting and filtering", () => {
       { sort: "createdAt" },
       { sort: "price", sortOrder: "up" },
       { sortOrder: "desc" },
+      { search: "   " },
+      { search: "x".repeat(101) },
       { category: "invalid" },
       { minPrice: "not-a-price" },
       { minPrice: "-1" },
@@ -562,6 +621,23 @@ describe("product list sorting and filtering", () => {
         "maxPrice must be at least minPrice",
       );
     }
+  });
+});
+
+describe("DELETE /api/v1/products/:id", () => {
+  it("is unavailable while product deletion is unimplemented", async () => {
+    const { createdUser, accessToken } = await createAuthenticatedUser(seller);
+    const category = await Category.create({ name: "Stationery" });
+    const product = await Product.create({
+      ...productPayload(category.id),
+      seller_id: createdUser.id,
+    });
+
+    await request(app)
+      .delete(`/api/v1/products/${product.id}`)
+      .set("Cookie", accessToken)
+      .expect(HTTP_STATUS_CODE.NOT_FOUND);
+    expect(await Product.exists({ _id: product.id })).not.toBeNull();
   });
 });
 

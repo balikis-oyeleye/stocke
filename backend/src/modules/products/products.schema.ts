@@ -90,6 +90,12 @@ export const productListQuerySchema = z
   .strictObject({
     page: positiveIntegerQuerySchema(1_000_000).default(1),
     limit: positiveIntegerQuerySchema(100).default(10),
+    search: z
+      .string()
+      .trim()
+      .min(1, "Search cannot be empty")
+      .max(100, "Search cannot exceed 100 characters")
+      .optional(),
     sort: z.enum(["name", "price", "quantity"]).optional(),
     sortOrder: z.enum(["asc", "desc"]).optional(),
     category: z

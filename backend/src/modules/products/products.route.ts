@@ -1,7 +1,6 @@
 import express from "express";
 import {
   createProduct,
-  deleteProduct,
   getCustomerProduct,
   getCustomerProductList,
   getProduct,
@@ -68,11 +67,4 @@ productRouter.patch(
   validateParamsSchema(productIdParamsSchema),
   validateRequestSchema(updateProductSchema),
   updateProduct,
-);
-productRouter.delete(
-  "/:id",
-  protectedRoutes,
-  authorizeUser("product:delete"),
-  validateParamsSchema(productIdParamsSchema),
-  deleteProduct,
 );

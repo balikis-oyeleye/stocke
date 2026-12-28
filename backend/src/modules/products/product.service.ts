@@ -22,6 +22,13 @@ const findProducts = async (
     ...(sellerId && { seller_id: sellerId }),
   };
 
+  if (query.search) {
+    filter.name = mongoose.trusted({
+      $regex: RegExp.escape(query.search),
+      $options: "i",
+    });
+  }
+
   if (query.category) {
     filter.category_id = mongoose.trusted({ $in: query.category });
   }
