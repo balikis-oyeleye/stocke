@@ -14,7 +14,7 @@ import type {
 
 type ProductListQuery = z.infer<typeof productListQuerySchema>;
 
-const findProducts = (
+const findProducts = async (
   query: ProductListQuery,
   sellerId?: AuthenticatedUser["_id"],
 ) => {
@@ -50,7 +50,23 @@ const findProducts = (
     ? { [query.sort]: direction, _id: direction }
     : { createdAt: -1, _id: -1 };
 
-  return Product.find(filter).sort(sort);
+  const [products, total] = await Promise.all([
+    Product.find(filter)
+      .sort(sort)
+      .skip((query.page - 1) * query.limit)
+      .limit(query.limit),
+    Product.countDocuments(filter),
+  ]);
+
+  return {
+    products,
+    pagination: {
+      page: query.page,
+      limit: query.limit,
+      total,
+      totalPages: Math.ceil(total / query.limit),
+    },
+  };
 };
 
 export const createProductService = async (

@@ -1,8 +1,8 @@
 import type { Request, Response } from "express";
+import type { z } from "zod";
 import type {
   ValidatedRequest,
   ValidatedRequestWithParams,
-  ValidatedQueryRequest,
 } from "../../types/request";
 import {
   createProductSchema,
@@ -66,32 +66,37 @@ export const getCustomerProduct = async (
 };
 
 export const getProductList = async (
-  req: ValidatedQueryRequest<typeof productListQuerySchema>,
+  req: Request,
   res: Response,
 ) => {
-  const products = await getProductListService(req.query, req.user?._id);
+  const query = req.query as unknown as z.output<typeof productListQuerySchema>;
+  const { products, pagination } = await getProductListService(
+    query,
+    req.user?._id,
+  );
 
   return responseHandler(
     res,
     true,
     HTTP_STATUS_CODE.OK,
     "Products fetched successfully",
-    { data: products },
+    { data: products, pagination },
   );
 };
 
 export const getCustomerProductList = async (
-  req: ValidatedQueryRequest<typeof productListQuerySchema>,
+  req: Request,
   res: Response,
 ) => {
-  const products = await getCustomerProductListService(req.query);
+  const query = req.query as unknown as z.output<typeof productListQuerySchema>;
+  const { products, pagination } = await getCustomerProductListService(query);
 
   return responseHandler(
     res,
     true,
     HTTP_STATUS_CODE.OK,
     "Products fetched successfully",
-    { data: products },
+    { data: products, pagination },
   );
 };
 

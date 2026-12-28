@@ -278,6 +278,7 @@ describe("GET /api/v1/products", () => {
     expect(res.body.data.map((product: { _id: string }) => product._id)).toEqual(
       expect.arrayContaining(ownProducts.map((product) => product.id)),
     );
+    expect(res.body.pagination).toEqual({ page: 1, limit: 10, total: 2, totalPages: 1 });
   });
 
   it("returns an empty list when a seller has no products", async () => {
@@ -289,6 +290,35 @@ describe("GET /api/v1/products", () => {
       .expect(HTTP_STATUS_CODE.OK);
 
     expect(res.body.data).toEqual([]);
+    expect(res.body.pagination).toEqual({ page: 1, limit: 10, total: 0, totalPages: 0 });
+  });
+
+  it("paginates the seller's filtered, sorted products", async () => {
+    const { createdUser, accessToken } = await createAuthenticatedUser(seller);
+    const { createdUser: otherSeller } = await createAuthenticatedUser({
+      ...seller,
+      email: "other-seller@example.com",
+    });
+    const [stationery, electronics] = await Category.create([
+      { name: "Stationery" },
+      { name: "Electronics" },
+    ]);
+    await Product.create([
+      { ...productPayload(stationery.id), name: "Book", seller_id: createdUser.id },
+      { ...productPayload(stationery.id), name: "Pen", seller_id: createdUser.id },
+      { ...productPayload(stationery.id), name: "Ruler", seller_id: createdUser.id },
+      { ...productPayload(electronics.id), name: "Cable", seller_id: createdUser.id },
+      { ...productPayload(stationery.id), name: "Other", seller_id: otherSeller.id },
+    ]);
+
+    const res = await request(app)
+      .get("/api/v1/products")
+      .set("Cookie", accessToken)
+      .query({ category: stationery.id, sort: "name", page: "2", limit: "2" })
+      .expect(HTTP_STATUS_CODE.OK);
+
+    expect(res.body.data.map((product: { name: string }) => product.name)).toEqual(["Ruler"]);
+    expect(res.body.pagination).toEqual({ page: 2, limit: 2, total: 3, totalPages: 2 });
   });
 });
 
@@ -322,6 +352,7 @@ describe("GET /api/v1/products/customer", () => {
       "12.50",
       "12.50",
     ]);
+    expect(res.body.pagination).toEqual({ page: 1, limit: 10, total: 2, totalPages: 1 });
   });
 
   it("returns an empty list and enforces customer access", async () => {
@@ -335,10 +366,48 @@ describe("GET /api/v1/products/customer", () => {
       .set("Cookie", accessToken)
       .expect(HTTP_STATUS_CODE.OK);
     expect(res.body.data).toEqual([]);
+    expect(res.body.pagination).toEqual({ page: 1, limit: 10, total: 0, totalPages: 0 });
 
     await request(app)
       .get("/api/v1/products/customer")
       .expect(HTTP_STATUS_CODE.UNAUTHORIZED);
+  });
+
+  it("paginates filtered products across sellers", async () => {
+    const { createdUser: firstSeller } = await createAuthenticatedUser(seller);
+    const { createdUser: secondSeller } = await createAuthenticatedUser({
+      ...seller,
+      email: "other-seller@example.com",
+    });
+    const { accessToken } = await createAuthenticatedUser({
+      ...seller,
+      email: "customer@example.com",
+      role: "Customer",
+    });
+    const category = await Category.create({ name: "Stationery" });
+    await Product.create([
+      { ...productPayload(category.id), name: "Book", price: "5.00", seller_id: firstSeller.id },
+      { ...productPayload(category.id), name: "Pen", price: "10.00", seller_id: secondSeller.id },
+      { ...productPayload(category.id), name: "Ruler", price: "15.00", seller_id: firstSeller.id },
+      { ...productPayload(category.id), name: "Tape", price: "20.00", seller_id: secondSeller.id },
+    ]);
+
+    const res = await request(app)
+      .get("/api/v1/products/customer")
+      .set("Cookie", accessToken)
+      .query({ minPrice: "10.00", sort: "name", page: "2", limit: "2" })
+      .expect(HTTP_STATUS_CODE.OK);
+
+    expect(res.body.data.map((product: { name: string }) => product.name)).toEqual(["Tape"]);
+    expect(res.body.pagination).toEqual({ page: 2, limit: 2, total: 3, totalPages: 2 });
+
+    const pastEnd = await request(app)
+      .get("/api/v1/products/customer")
+      .set("Cookie", accessToken)
+      .query({ page: "3", limit: "2" })
+      .expect(HTTP_STATUS_CODE.OK);
+    expect(pastEnd.body.data).toEqual([]);
+    expect(pastEnd.body.pagination).toEqual({ page: 3, limit: 2, total: 4, totalPages: 2 });
   });
 });
 
@@ -445,6 +514,13 @@ describe("product list sorting and filtering", () => {
       { maxQuantity: "2.5" },
       { maxQuantity: "" },
       { minQuantity: "Infinity" },
+      { page: "0" },
+      { page: "-1" },
+      { page: "1.5" },
+      { page: "1000001" },
+      { limit: "0" },
+      { limit: "1.5" },
+      { limit: "101" },
       { unknown: "value" },
     ]) {
       const res = await request(app)

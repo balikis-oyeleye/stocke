@@ -65,6 +65,13 @@ const quantitySchema = z
   .union([z.number(), z.string().trim().regex(/^\d+$/).transform(Number)])
   .pipe(z.number().int().nonnegative());
 
+const positiveIntegerQuerySchema = (maximum: number) =>
+  z
+    .string()
+    .regex(/^[1-9]\d*$/, "Must be a positive integer")
+    .transform(Number)
+    .pipe(z.number().int().positive().max(maximum));
+
 export const createProductSchema = z.object({
   name: z.string().trim().min(1, "Name cannot be empty"),
   description: z.string().trim().min(1, "Description cannot be empty"),
@@ -81,6 +88,8 @@ export const productIdParamsSchema = z.object({
 
 export const productListQuerySchema = z
   .strictObject({
+    page: positiveIntegerQuerySchema(1_000_000).default(1),
+    limit: positiveIntegerQuerySchema(100).default(10),
     sort: z.enum(["name", "price", "quantity"]).optional(),
     sortOrder: z.enum(["asc", "desc"]).optional(),
     category: z
