@@ -439,7 +439,13 @@ describe("product list sorting and filtering", () => {
       { sortOrder: "desc" },
       { category: "invalid" },
       { minPrice: "not-a-price" },
+      { minPrice: "-1" },
+      { maxPrice: "-0.01" },
       { minQuantity: "abc" },
+      { minQuantity: "-10" },
+      { minQuantity: "2.5" },
+      { maxQuantity: "-1" },
+      { maxQuantity: "2.5" },
       { maxQuantity: "" },
       { minQuantity: "Infinity" },
       { unknown: "value" },
@@ -450,6 +456,38 @@ describe("product list sorting and filtering", () => {
         .query(query)
         .expect(HTTP_STATUS_CODE.BAD_REQUEST);
       expect(res.body.success).toBe(false);
+    }
+  });
+
+  it("rejects quantity and exact decimal price ranges with minimum above maximum", async () => {
+    const { accessToken: sellerToken } = await createAuthenticatedUser(seller);
+    const { accessToken: customerToken } = await createAuthenticatedUser({
+      ...seller,
+      email: "customer@example.com",
+      role: "Customer",
+    });
+
+    const quantity = await request(app)
+      .get("/api/v1/products")
+      .set("Cookie", sellerToken)
+      .query({ minQuantity: "5", maxQuantity: "2" })
+      .expect(HTTP_STATUS_CODE.BAD_REQUEST);
+    expect(quantity.body.errors.fieldErrors.maxQuantity).toContain(
+      "maxQuantity must be at least minQuantity",
+    );
+
+    for (const [minPrice, maxPrice] of [
+      ["5000", "1000"],
+      ["1.000000000000000000000000000000002", "1.000000000000000000000000000000001"],
+    ]) {
+      const price = await request(app)
+        .get("/api/v1/products/customer")
+        .set("Cookie", customerToken)
+        .query({ minPrice, maxPrice })
+        .expect(HTTP_STATUS_CODE.BAD_REQUEST);
+      expect(price.body.errors.fieldErrors.maxPrice).toContain(
+        "maxPrice must be at least minPrice",
+      );
     }
   });
 });
