@@ -26,6 +26,7 @@ const productsSchema = new mongoose.Schema(
     quantity: {
       type: Number,
       required: true,
+      min: [0, "Quantity cannot be negative"],
     },
     category_id: {
       type: mongoose.Schema.Types.ObjectId,
